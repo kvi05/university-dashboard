@@ -162,3 +162,25 @@ test('каждое вложение должно попасть в компле�
   assert.match(errors, /outside.txt: рядом с index.md/);
   assert.match(errors, /files\[0\].knid: неизвестное поле/);
 });
+
+test('прямая связь с преподавателем без подходящего назначения требует сверки, неизвестный ID остаётся ошибкой', async t => {
+  const root = await copyFixture(t);
+  for (const kind of ['groups', 'teachers']) {
+    await mkdir(join(root, kind));
+    for (const name of ['a','b']) {
+      const id = kind + '-' + name;
+      await writeFile(join(root,kind,id+'.md'), `---\nid: ${id}\ntitle: ${id}\n---\n`);
+    }
+  }
+  const path = join(root, 'offerings', 'offering-db-2025-autumn.md');
+  await writeFile(path, (await readFile(path, 'utf8')).replace('subject: subject-databases', `subject: subject-databases
+contexts: [{group: groups-a}, {group: groups-b}]
+teaching: [{id: first, activity: lecture, teacher: teachers-a, groups: [groups-a]}]`));
+  await editCard(root, authorA, text => text.replace('files:', 'groups: [groups-b]\nteachers: [teachers-a, teachers-b]\nfiles:'));
+  const uncertain = await validateContent(root);
+  assert.deepEqual(uncertain.errors, []);
+  assert.match(uncertain.warnings.join('\n'), /проверьте назначение teachers-a/);
+  assert.match(uncertain.warnings.join('\n'), /нет известного назначения.*teachers-b/);
+  await editCard(root, authorA, text => text.replace('teachers-a, teachers-b','missing'));
+  assert.match((await validateContent(root)).errors.join('\n'), /неизвестная ссылка в teachers: missing/);
+});

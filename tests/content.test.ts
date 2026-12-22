@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findCards, readCards } from '../scripts/cards.ts';
+import { headingLink, markdown } from '../scripts/markdown.ts';
 import { validateContent } from '../scripts/materials.ts';
 
 async function setup(t: TestContext) {
@@ -300,7 +301,14 @@ teaching:
 
 test('якоря заголовков, ссылки по меткам и ссылки из заметок проверяются по Markdown', async t => {
   const { root, card } = await setup(t);
-  await card('subjects/a', '', '## Как **сдать**\n\n## Как сдать\n\n[выше](#как-сдать)');
+  const body = '## Как **сдать**\n\n## Как сдать\n\n[выше](#как-сдать)';
+  const rendered = markdown(body);
+  assert.equal(headingLink('a.md'), '');
+  for (const link of ['#как-сдать', 'a.md#как-сдать-1', 'a.md#' + encodeURIComponent('как-сдать')]) {
+    const id = decodeURIComponent(headingLink(link).slice(1));
+    assert.ok(rendered.html.includes(`id="${id}"`), link);
+  }
+  await card('subjects/a', '', body);
   await card('subjects/b', '', '[читать][раздел]\n\n[раздел]: a.md#как-сдать-1');
   assert.deepEqual((await validateContent(root)).errors, []);
   await card('subjects/b', 'notes: [{id: n, text: "[пример](a.md#нет)"}]', '[читать][раздел]\n\n[раздел]: a.md#как-сдать-2');
