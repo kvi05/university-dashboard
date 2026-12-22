@@ -3,12 +3,12 @@ import Layout from '../components/Layout.astro';
 import EntryCard from '../components/EntryCard.astro';
 import Icon from '../components/Icon.astro';
 import { db, base } from '../lib/data.ts';
-import { types, periodName, periodOrder, unique, str, materialName, type Category } from '../lib/catalog.ts';
+import { types, groupOption, periodName, periodOrder, unique, str, materialName, type Category } from '../lib/catalog.ts';
 
 const featured = ['subjects','teachers','materials'] as const;
 const kinds = Object.keys(types) as Category[];
 const extras = kinds.filter(k => !featured.some(t => k === t) && db.select(k).length);
-const choices = (kind: Category) => db.select(kind).map(e => [e.id, kind === 'groups' ? [e.title,...e.aliases].join(' / ') : e.title]);
+const choices = (kind: Category) => db.select(kind).map(e => [e.id, kind === 'groups' ? groupOption(e) : e.title]);
 const values = (keys: string[], label: (id: string) => string = x => x) => unique(keys).map(id => [id, label(id)]);
 const options = [
   { key: 'department', title: 'Подразделение', values: choices('departments') },

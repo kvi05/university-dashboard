@@ -15,6 +15,10 @@ const sections = [false,true].flatMap(context => {
 });
 const label = (link: Entry) => link.kind === 'groups' ? groupLabel(link, item.period) : link.title;
 const subtitle = (link: Entry) => {
+  if (link.kind === 'groups' && item.kind === 'groups') {
+    return Array.isArray(item.data.predecessors) && item.data.predecessors.includes(link.id)
+      ? 'Предшествующая учебная группа' : 'Новая учебная группа';
+  }
   if (link.kind === 'materials') return [link.hint, link.period && periodName(link.period)].filter(Boolean).join(' · ');
   if (link.kind === 'groups' && !item.period && link.aliases.length) return 'Ранее ' + link.aliases.join(', ');
   if (link.kind === 'subjects' && link.placements.length) return link.meta.slice(0,2).join(' · ');

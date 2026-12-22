@@ -30,6 +30,10 @@ export function groupLabel(group: RecordCard, period = '') {
   if (!period || !history.length) return group.title;
   return yearName(history, period) || 'Учебная группа · номер не указан';
 }
+export function groupOption(group: RecordCard) {
+  const label = [group.title, ...group.aliases].join(' / ');
+  return group.data.status === 'disbanded' ? label + ' · расформирована' : label;
+}
 export function yearName(history: PlanYear[], period: string) {
   const [year, term] = period.split('-');
   return history.find(y => year === y.academic_year && (term === 'autumn' ? y.autumn : term === 'spring' ? y.spring : true))?.name;
@@ -152,6 +156,7 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
         break;
       case 'groups':
         connect(e, e.data.program);
+        for (const predecessor of rows<string>(e.data, 'predecessors')) connect(e, predecessor);
         e.scopes.push(groupScope(e.id));
         break;
       case 'curricula': {
@@ -241,13 +246,20 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
     for (const teacher of teachers) connect(e, teacher);
     for (const group of groups) connect(e, group);
     if (!e.period && parent?.kind === 'offerings') e.period = parent.period;
-    const context = parent?.kind === 'offerings' ? parent.scopes : [];
-    const applies = context.filter(s => !groups.length || groups.includes(s.group || ''));
-    const bases: Scope[] = applies.length ? applies : groups.length ? groups.map(groupScope) : [{}];
-    for (const base of bases) {
-      if (base.group && !groups.length) connect(e, base.group, true);
-      if (base.teacher && !teachers.includes(base.teacher)) connect(e, base.teacher, true);
-      for (const teacher of teachers.length ? teachers : ['']) {
+    // У заметки с другим явным периодом нет оснований наследовать семестр,
+    // учебные группы и назначения из этого проведения.
+    const samePeriod = !parent?.period || e.period === parent.period ||
+      parent.period.startsWith(e.period + '-') || e.period.startsWith(parent.period + '-');
+    const context = parent?.kind === 'offerings' && samePeriod ? parent.scopes : [];
+    for (const teacher of teachers.length ? teachers : ['']) {
+      // Прямые связи с разными преподавателями не образуют все возможные
+      // комбинации с учебными группами совместного проведения.
+      const assigned = teacher ? context.filter(s => s.teacher === teacher) : [];
+      const applies = (assigned.length ? assigned : context).filter(s => !groups.length || groups.includes(s.group || ''));
+      const bases: Scope[] = applies.length ? applies : groups.length ? groups.map(groupScope) : [{}];
+      for (const base of bases) {
+        if (base.group && !groups.length) connect(e, base.group, true);
+        if (base.teacher && !teachers.includes(base.teacher)) connect(e, base.teacher, true);
         e.scopes.push({ ...base, teacher, period: e.period });
       }
     }

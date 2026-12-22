@@ -131,3 +131,34 @@ test('обнаруживает отсутствующее вложение и в
   await editCard(root, authorB, source => source.replace('files/report.md', 'files/../index.md'));
   assert.match((await validateContent(root)).errors.join('\n'), /путь должен указывать внутрь files/);
 });
+
+test('учебная группа материала и заметки должна входить в проведение, период материала согласован', async t => {
+  const root = await copyFixture(t);
+  await mkdir(join(root, 'groups'));
+  for (const id of ['a','b']) await writeFile(join(root,'groups',id+'.md'), `---\nid: ${id}\ntitle: ${id}\n---\n`);
+  const path = join(root, 'offerings', 'offering-db-2025-autumn.md');
+  const source = (await readFile(path, 'utf8')).replace('subject: subject-databases', `subject: subject-databases
+contexts: [{group: a}]
+period: {academic_year: "2025/2026", term: autumn}
+notes: [{id: tip, text: Совет, groups: [a]}]`);
+  await writeFile(path, source);
+  await editCard(root, authorA, text => text.replace('files:', 'groups: [a]\nperiod: {academic_year: "2025/2026"}\nfiles:'));
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await writeFile(path, source.replace('groups: [a]', 'groups: [b]'));
+  await editCard(root, authorA, text => text.replace('groups: [a]', 'groups: [b]').replace('2025/2026','2024/2025'));
+  const errors = (await validateContent(root)).errors.join('\n');
+  assert.match(errors, /index.md: groups: учебная группа вне проведения: b/);
+  assert.match(errors, /notes\[0\].groups: учебная группа вне проведения: b/);
+  assert.match(errors, /период материала противоречит/);
+});
+
+test('каждое вложение должно попасть в комплект, посторонние файлы не теряются молча', async t => {
+  const root = await copyFixture(t);
+  await writeFile(join(root,authorB,'files','extra.txt'), 'Пример');
+  await writeFile(join(root,authorB,'outside.txt'), 'Пример');
+  await editCard(root, authorB, text => text.replace('path: files/report.md', 'path: files/report.md\n    knid: file'));
+  const errors = (await validateContent(root)).errors.join('\n');
+  assert.match(errors, /вложение не объявлено в files: files\/extra.txt/);
+  assert.match(errors, /outside.txt: рядом с index.md/);
+  assert.match(errors, /files\[0\].knid: неизвестное поле/);
+});

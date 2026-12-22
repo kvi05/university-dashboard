@@ -11,6 +11,6 @@
     "verbatimModuleSyntax": true,
     "types": ["node", "astro/client"]
   },
-  "include": [".astro/types.d.ts", "src/**/*", "scripts/**/*.ts", "tests/*.test.ts"],
+  "include": [".astro/types.d.ts", "src/**/*", "scripts/**/*.ts", "tests/*.test.ts", "tests/browser/*.ts", "playwright.config.ts"],
   "exclude": ["dist", "content", "tests/fixtures"]
 }
