@@ -1,14 +1,16 @@
 {
+  "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
     "target": "es2024",
-    "module": "nodenext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
     "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
-    "types": ["node"]
+    "types": ["node", "astro/client"]
   },
-  "include": ["scripts/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/fixtures"]
+  "include": [".astro/types.d.ts", "src/**/*", "scripts/**/*.ts", "tests/*.test.ts"],
+  "exclude": ["dist", "content", "tests/fixtures"]
 }

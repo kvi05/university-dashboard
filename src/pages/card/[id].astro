@@ -1,0 +1,112 @@
+---
+import Layout from '../../components/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import { base, source, db, url, repo } from '../../lib/data.ts';
+import { bodyHtml } from '../../lib/text.ts';
+import { archiveKey, fileKey, download, folderTree, folderId } from '../../lib/downloads.ts';
+import { activityName, periodName, rows, str, types, type Assignment, type Revision } from '../../lib/catalog.ts';
+
+export function getStaticPaths() {
+  return db.all.map(entry => ({ params: { id: entry.id } }));
+}
+const entry = db.get(Astro.params.id)!;
+const { title, period, id, files, kind, data, related, links, contextual } = entry;
+const isMaterial = kind === 'materials';
+const direct = related.map(k => db.get(k)!);
+const indirect = contextual.map(k => db.get(k)!);
+const assignments = rows<Assignment>(data, 'teaching');
+const revisions = rows<Revision>(data, 'revisions');
+const notes = direct.filter(e => e.kind === 'notes');
+const groups = [...new Set(direct.map(e => e.kind))].filter(k => k !== 'notes' && k !== 'tags');
+const showPeriod = ['notes','offerings','materials'].includes(kind);
+const edit = source(entry.path).replace('/blob/main/', '/edit/main/');
+const folders = folderTree(entry);
+const label = (when?: string) => when?.split('-').reverse().join('.');
+---
+<Layout title={title}>
+  <div class="wrap detail" data-kind={kind}>
+    <nav class="crumbs" aria-label="Навигация по каталогу">
+      <a href={base+'#catalog'}>Каталог</a><Icon name="ChevronRight" size={15}/>
+      <a href={base+'?kind='+kind+'#catalog'}>{types[kind][1]}</a>
+    </nav>
+    <div class="detail-grid">
+      <article class="paper" data-pagefind-body>
+        <span hidden data-pagefind-meta={'record:'+id}></span>
+        <div class="entry-top">
+          <span class="tile"><Icon name={kind} size={27}/></span>
+          <span class="category">{types[kind][0]}</span>
+          <button class="icon-btn copy" data-copy title="Скопировать ссылку" aria-label="Скопировать ссылку"><Icon name="Link2" size={22}/></button>
+          <button class="save icon-btn" data-save={id} aria-label="Добавить в избранное" title="Добавить в избранное"><Icon name="Bookmark" size={22}/></button>
+        </div>
+        <h1 data-pagefind-meta="title">{title}</h1>
+        <div class="details-meta">
+          {showPeriod && <span><Icon name="CalendarRange" size={16}/>{periodName(period)}{!data.period && period && ' · по проведению'}</span>}
+          {!!entry.aliases.length && <span>{entry.aliases.join(' · ')}</span>}
+          {isMaterial && <span>{entry.hint}</span>}
+          {isMaterial && <span>{str(data.author) || 'Автор не указан'}</span>}
+          <span data-pagefind-ignore><Icon name="ListChecks" size={17}/>{entry.coverage}</span>
+        </div>
+        {!!entry.tags.length && <div class="tag-list">{entry.tags.map(tag => <a href={base+'?tag='+tag+'#catalog'}>{db.title(tag)}</a>)}</div>}
+        {!!files.length && <div class="download-row">
+          <a class="btn primary" href={download(base, files.length > 1 ? archiveKey(id) : fileKey(id, files[0]))} download={files.length > 1 ? id+'.zip' : files[0].split('/').pop()}>
+            <Icon name="Download" size={18}/>{files.length > 1 ? 'Скачать всё в ZIP' : 'Скачать файл'}
+          </a>
+          <a href="#files"><Icon name="Files" size={18}/>Все файлы ({files.length})</a>
+        </div>}
+        <div class="prose" set:html={bodyHtml(entry)} />
+        {!!revisions.length && <section class="block">
+          <h2>Версии учебного плана</h2>
+          {revisions.map(revision => <section>
+            <h3>{revision.id}</h3>
+            {revision.placements?.map(p => <p>{p.semester}-й семестр · <a href={url(p.subject)}>{db.title(p.subject)}</a></p>)}
+          </section>)}
+        </section>}
+        {!!assignments.length && <section class="block">
+          <h2>Кто вёл занятия</h2>
+          {assignments.map(a => <div class="assignment">
+            <a href={url(a.teacher)}>{db.title(a.teacher)}</a>
+            <p>{[activityName(a.activity), (a.groups ?? []).map(db.title).join(', '), a.valid_from && 'с '+label(a.valid_from), a.valid_until && 'до '+label(a.valid_until)+' (не включая)'].filter(Boolean).join(' · ')}</p>
+          </div>)}
+        </section>}
+        {!!notes.length && <section class="block" data-pagefind-ignore>
+          <h2>Заметки</h2>
+          {notes.map(note => <div class="note"><a href={url(note.id)}>{periodName(note.period)}{!note.data.period && note.period && ' · по проведению'}<Icon name="ArrowRight" size={17}/></a>
+          <p>{note.body}</p></div>)}
+        </section>}
+        {!!files.length && <section id="files" class="block" data-pagefind-ignore>
+          <h2>Файлы <span class="count">{files.length}</span></h2>
+          {folders.map(([folder, paths], i) => <details id={folderId(folder)} open={!i}>
+            <summary><Icon name="materials" size={19}/>{folder.replace(/^files\//,'') === 'files' ? 'Вложения' : folder.slice(6)}<span>{paths.length}</span><Icon name="ChevronDown" size={16}/></summary>
+            {paths.map(path => <a href={download(base, fileKey(id, path))} download={path.split('/').pop()}>
+              <Icon name="File" size={17}/>{path.split('/').pop()}<Icon name="Download" size={16}/>
+            </a>)}
+          </details>)}
+        </section>}
+      </article>
+      <aside data-pagefind-ignore>
+        {(groups.length || indirect.length) ? <section class="side-section">
+          <h2>Связанные записи</h2>
+          {groups.map(key => <div>
+            <h3>{key === 'materials' && kind === 'teachers' ? 'Работы у преподавателя' : types[key][1]}</h3>
+            {direct.filter(e => e.kind === key).map(e => <a href={url(e.id)}>{e.title}<Icon name="ChevronRight" size={15}/></a>)}
+          </div>)}
+          {!!indirect.length && <div>
+            <h3>Через проведение</h3>
+            {indirect.map(e => <a href={url(e.id)}>{e.title}<Icon name="ChevronRight" size={15}/></a>)}
+            {kind === 'materials' && <p>Связь с проведением не подтверждает, кто проверял работу.</p>}
+          </div>}
+        </section> : null}
+        {!!links.length && <section class="side-section">
+          <h2>Полезные ссылки</h2>
+          {links.map(l => <a href={l.url} target="_blank" rel="noopener noreferrer">{l.title}<Icon name="ArrowUpRight" size={17}/></a>)}
+        </section>}
+        <section class="side-section help">
+          <h2>Есть дополнение?</h2>
+          <p>Предложите правку на GitHub или сообщите об ошибке.</p>
+          <a href={edit} target="_blank" rel="noopener"><Icon name="Pencil" size={16}/>Редактировать карточку</a>
+          <a href={repo+'/issues/new?title='+encodeURIComponent('Уточнение · '+title)+'&body='+encodeURIComponent('Карточка '+id+'\n\n')} target="_blank" rel="noopener"><Icon name="Info" size={16}/>Сообщить об ошибке</a>
+        </section>
+      </aside>
+    </div>
+  </div>
+</Layout>

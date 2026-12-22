@@ -1,0 +1,39 @@
+---
+import Icon from './Icon.astro';
+import { type Entry, types } from '../lib/catalog.ts';
+import { db, url } from '../lib/data.ts';
+import { searchTerms } from '../lib/text.ts';
+const { item } = Astro.props as { item: Entry };
+const parts = item.meta.slice(0, 3);
+function count(n: number, labels: string[]) {
+  const idx = n % 100 >= 11 && n % 100 <= 14 ? 2 : n % 10 === 1 ? 0 : [2,3,4].includes(n%10) ? 1 : 2;
+  return n+' '+labels[idx];
+}
+const subjects = db.related(item, 'subjects').length;
+const offerings = db.related(item, 'offerings').length;
+const materials = db.related(item, 'materials').length;
+const facts = [
+  item.kind === 'subjects' && offerings && count(offerings, ['проведение','проведения','проведений']),
+  item.kind === 'subjects' && materials && count(materials, ['материал','материала','материалов']),
+  ['teachers','groups','programs'].includes(item.kind) && subjects && count(subjects, ['предмет','предмета','предметов']),
+  ['teachers','groups'].includes(item.kind) && offerings && count(offerings, ['проведение','проведения','проведений']),
+  item.kind === 'materials' && item.files.length && count(item.files.length, ['файл','файла','файлов']),
+  item.kind === 'materials' && item.files.length && [...new Set(item.files.map(f => f.split('.').pop()?.toLowerCase()))].map(s => s === 'cpp' ? 'C++' : s === 'py' ? 'Python' : s?.toUpperCase()).slice(0,3).join(', '),
+].filter(Boolean);
+const filters = { scopes: item.scopes, tag: item.tags, type: item.kind === 'materials' ? item.data.type : '', coverage: item.coverage };
+---
+<article class="entry" data-id={item.id} data-kind={item.kind} data-search={searchTerms(item)} data-names={JSON.stringify([item.title,...item.aliases,item.data.code].filter(Boolean))} data-filters={JSON.stringify(filters)}>
+  <div class="entry-top">
+    <span class="tile"><Icon name={item.kind} size={26} stroke={1.85}/></span>
+    <span class="category">{types[item.kind][0]}</span>
+    <button class="save icon-btn" data-save={item.id} aria-pressed="false" aria-label="Добавить в избранное" title="Добавить в избранное"><Icon name="Bookmark" size={22} stroke={1.75}/></button>
+  </div>
+  <div class="entry-main">
+    <h3><a href={url(item.id)}>{item.title}</a></h3>
+    <p>{item.kind === 'notes' ? item.body : (parts.join(' · ') || item.body.replace(/\[(.*?)\]\([^)]*\)/g, '$1'))}</p>
+  </div>
+  <div class="entry-bottom">
+    <span>{facts.length ? facts.join(' · ') : item.coverage}</span>
+    <Icon name="ArrowRight" size={20}/>
+  </div>
+</article>

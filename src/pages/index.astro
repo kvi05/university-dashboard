@@ -1,0 +1,91 @@
+---
+import Layout from '../components/Layout.astro';
+import EntryCard from '../components/EntryCard.astro';
+import Icon from '../components/Icon.astro';
+import { db, base } from '../lib/data.ts';
+import { types, periodName, unique, str, materialName, type Category } from '../lib/catalog.ts';
+
+const featured = ['subjects','teachers','materials'] as const;
+const kinds = Object.keys(types) as Category[];
+const extras = kinds.filter(k => !featured.some(t => k === t) && db.select(k).length);
+const choices = (kind: Category) => db.select(kind).map(e => [e.id, e.title]);
+const values = (keys: string[], label: (id: string) => string = x => x) => unique(keys).map(id => [id, label(id)]);
+const options = [
+  { key: 'department', title: 'Подразделение', values: choices('departments') },
+  { key: 'program', title: 'Направление', values: choices('programs') },
+  { key: 'group', title: 'Учебная группа', values: choices('groups') },
+  { key: 'period', title: 'Период', values: values(db.all.map(e => e.period).sort().reverse(), periodName) },
+  { key: 'semester', title: 'Семестр по плану', values: values(db.all.flatMap(e => e.scopes.map(s => s.semester || '')).sort((a,b) => +a - +b), n => n+'-й семестр') },
+  { key: 'teacher', title: 'Преподаватель', values: choices('teachers') },
+  { key: 'type', title: 'Тип материала', values: values(db.select('materials').map(e => str(e.data.type)),materialName) },
+  { key: 'tag', title: 'Тег', values: choices('tags') },
+  { key: 'coverage', title: 'Полнота карточки', values: values(db.all.map(e => e.coverage)) },
+].filter(filter => filter.values.length);
+const hints = unique([db.select('subjects')[0]?.aliases[0],db.select('teachers')[0]?.title.split(' ')[0],
+  db.select('materials')[0]?.body.includes('Python') ? 'Python' : db.select('groups')[0]?.title]);
+---
+<Layout>
+  <section class="hero" aria-label="Поиск по базе знаний">
+    <div class="hero-art"><img alt="" src={base+'campus.webp'} width="1881" height="836" fetchpriority="high" /></div>
+    <div class="wrap hero-inner">
+      <h1>База знаний <span>УлГТУ</span></h1>
+      <p>Предметы, преподаватели и материалы от студентов</p>
+      <form class="search" role="search" id="search" action={base}>
+        <Icon name="Search" size={23} />
+        <input type="search" id="query" name="q" placeholder="Что хотите найти?" aria-label="Поиск по названиям, описаниям и заметкам" autocomplete="off" />
+        <button type="button" class="icon-btn" id="clear" hidden aria-label="Очистить поиск"><Icon name="X" size={18}/></button>
+        <button class="btn primary" type="submit">Найти</button>
+      </form>
+      {hints.length > 0 && <div class="examples"><span>Например</span>{hints.map(h => <button data-example={h}>{h}</button>)}</div>}
+    </div>
+  </section>
+  <section id="catalog" class="catalog wrap">
+    <div class="catalog-title">
+      <h2 id="heading">Каталог</h2>
+      <span class="count" id="total" role="status">{db.all.length}</span>
+      <div class="tools">
+        <button id="filters" class="btn" aria-expanded="false" aria-controls="criteria"><Icon name="SlidersHorizontal" size={17}/>Фильтры<span class="filter-count" hidden></span></button>
+        <div class="switch">
+          <button data-view="grid" aria-pressed="true" aria-label="Плитка" title="Плитка"><Icon name="LayoutGrid" size={19}/></button>
+          <button data-view="list" aria-pressed="false" aria-label="Список" title="Список"><Icon name="List" size={21}/></button>
+        </div>
+      </div>
+    </div>
+    <div class="tabs" aria-label="Тип записи">
+      <button class="tab active" data-tab="">Все</button>
+      {featured.map(kind => <button class="tab" data-tab={kind}>{types[kind][1]}</button>)}
+      {extras.length > 0 &&
+        <div class="extra">
+          <button class="tab" id="more" aria-controls="extra-menu" aria-expanded="false"><span>Ещё</span><Icon name="ChevronDown" size={16}/></button>
+          <div class="popover" id="extra-menu" hidden>
+            {extras.map(kind => <button data-tab={kind}><Icon name={kind} size={18}/>{types[kind][1]}</button>)}
+          </div>
+        </div>
+      }
+    </div>
+    <form class="filter-form" id="criteria" hidden>
+      {options.map(f => <label>{f.title}
+        <select name={f.key}>
+          <option value="">Все</option>
+          {f.values.map(([value, name]) => <option value={value}>{name}</option>)}
+        </select>
+      </label>)}
+      <div class="modal-actions"><button class="quiet" type="reset"><Icon name="RotateCcw" size={16}/>Сбросить</button><button type="submit" class="btn primary">Готово</button></div>
+    </form>
+    <div class="current" id="active" hidden></div>
+    <p class="search-note" hidden id="scope">Поиск по карточкам, описаниям и заметкам. Содержимое вложений не входит в поиск.</p>
+    <div class="entries" id="entries">
+      {db.all.map(item => <EntryCard item={item}/>)}
+    </div>
+    <div id="empty" class="empty" hidden>
+      <Icon name="Search" size={33}/>
+      <h3>Ничего не найдено</h3>
+      <p>Измените запрос или уберите часть фильтров.</p>
+      <a class="btn" href={base}>Показать весь каталог</a>
+    </div>
+    <noscript>Для поиска, фильтров и избранного включите JavaScript. Все карточки доступны по ссылкам выше.</noscript>
+  </section>
+  <script>
+    import '../client/catalog.ts';
+  </script>
+</Layout>

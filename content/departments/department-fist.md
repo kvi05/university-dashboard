@@ -1,7 +1,7 @@
 ---
 id: department-fist
 title: Факультет информационных систем и технологий
-aliases: [ФИСТ]
+aliases: [ФИСТ, ИСТ]
 university: university-ulstu
 links:
   - url: https://ulstu.ru/education/faculties/fist/

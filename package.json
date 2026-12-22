@@ -6,11 +6,14 @@
     "node": ">=24.12"
   },
   "scripts": {
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "npm run validate && astro build && pagefind --site dist",
+    "preview": "astro preview --host 127.0.0.1",
     "find": "node scripts/find.ts",
     "validate": "node scripts/validate-content.ts",
     "validate:example": "node scripts/validate-content.ts tests/fixtures/materials/content",
     "test": "node --test \"tests/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && astro check",
     "check": "npm run typecheck && npm test && npm run validate"
   },
   "dependencies": {
@@ -23,6 +26,7 @@
     "@types/node": "22.20.4",
     "@types/sanitize-html": "2.16.2",
     "astro": "7.5.3",
+    "fflate": "0.8.4",
     "lucide": "1.95.0",
     "marked": "18.4.4",
     "pagefind": "1.6.0",
