@@ -1,0 +1,77 @@
+---
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/inter';
+import '../styles/site.css';
+import Icon from './Icon.astro';
+import { base, db, repo } from '../lib/data.ts';
+import { periodName, unique } from '../lib/catalog.ts';
+
+interface Props { title?: string; section?: 'catalog' | 'about'; }
+const { title, section = 'catalog' } = Astro.props;
+const groups = db.select('groups');
+const periods = (id: string) => unique(db.select('offerings').filter(e => e.scopes.some(s => s.group === id)).map(e => e.period)).sort().reverse();
+const heading = title ? `${title} · База знаний УлГТУ` : 'База знаний УлГТУ';
+---
+<!doctype html>
+<html lang="ru" data-base={base}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Открытая база знаний студентов УлГТУ. Предметы, материалы, преподаватели и опыт сдачи по учебным группам и семестрам." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href={base+'logo.svg'} />
+    <title>{heading}</title>
+  </head>
+  <body>
+    <a class="skip" href="#content">К содержанию</a>
+    <header class="topbar" data-pagefind-ignore>
+      <div class="wrap top-inner">
+        <a class="brand" href={base} aria-label="УлГТУ, на главную"><img src={base+'logo.svg'} width="42" height="40" alt=""/>УлГТУ</a>
+        <nav class="nav" id="nav" aria-label="Основная навигация">
+          <a data-nav="catalog" href={base} class:list={{ active: section === 'catalog' }}><Icon name="LayoutGrid" size={18}/>Каталог</a>
+          <a data-nav="saved" href={base+'?saved=1'}><Icon name="Bookmark" size={18}/>Избранное<span id="saved-count" hidden></span></a>
+          <a href={base+'about/'} class:list={{ active: section === 'about' }}><Icon name="Info" size={18}/>О проекте</a>
+        </nav>
+        <div class="actions">
+          <button class="btn group-trigger" data-group-open><Icon name="groups" size={19}/><span id="group-label">Моя группа</span><Icon name="ChevronDown" size={16}/></button>
+          <a class="github" href={repo} target="_blank" rel="noopener" aria-label="Репозиторий на GitHub" title="Открыть на GitHub">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.58.1.8-.26.8-.56v-2.25c-3.26.7-3.95-1.37-3.95-1.37-.53-1.36-1.3-1.72-1.3-1.72-1.05-.72.08-.71.08-.71 1.17.08 1.8 1.2 1.8 1.2 1.05 1.8 2.75 1.28 3.42.98.1-.76.4-1.28.74-1.57-2.6-.3-5.33-1.3-5.33-5.78 0-1.28.46-2.32 1.2-3.14-.12-.3-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.86 0c2.23-1.52 3.21-1.2 3.21-1.2.65 1.61.25 2.8.12 3.1.75.82 1.2 1.86 1.2 3.14 0 4.5-2.74 5.48-5.35 5.77.42.36.8 1.08.8 2.18v3.27c0 .31.2.68.8.56A11.7 11.7 0 0 0 12 .6Z"/></svg>
+          </a>
+          <button class="icon-btn menu" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Меню"><Icon name="Menu" size={24}/></button>
+        </div>
+      </div>
+    </header>
+    <main id="content"><slot /></main>
+    <footer data-pagefind-ignore>
+      <div class="wrap footer-inner">
+        <span>База знаний УлГТУ <span aria-hidden="true">·</span> Студенческий проект</span>
+        <a href={base+'about/#participate'}>Как помочь проекту</a>
+        <a href={repo} target="_blank" rel="noopener">GitHub <Icon name="ArrowUpRight" size={15}/></a>
+      </div>
+    </footer>
+    <dialog id="group-dialog" aria-labelledby="group-title">
+      <form id="group-form" action={base}>
+        <div class="modal-head"><h2 id="group-title">Моя группа</h2><button class="icon-btn" type="button" data-close aria-label="Закрыть"><Icon name="X"/></button></div>
+        <p>Покажем предметы для выбранной учебной группы и периода. Весь каталог останется доступен.</p>
+        <label>Учебная группа
+          <select name="group" id="choose-group" required>
+            <option value="" disabled selected>Выберите группу</option>
+            {groups.map(g => <option value={g.id} data-periods={JSON.stringify(periods(g.id))}>{g.title}</option>)}
+          </select>
+        </label>
+        <label>Период
+          <select name="period" id="choose-period">
+            <option value="">Все периоды</option>
+            {unique(groups.flatMap(g => periods(g.id))).sort().reverse().map(key => <option value={key}>{periodName(key)}</option>)}
+          </select>
+        </label>
+        <label class="remember"><input id="remember" type="checkbox" checked /> Запомнить на этом устройстве</label>
+        <div class="modal-actions"><button type="button" class="quiet" id="group-forget">Сбросить</button><button type="submit" class="btn primary" disabled={!groups.length}>Показать предметы</button></div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script>
+      import '../client/common.ts';
+    </script>
+  </body>
+</html>

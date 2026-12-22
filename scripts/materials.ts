@@ -98,5 +98,5 @@ export async function validateContent(contentRoot: string) {
   }
   checkMarkdown(cards, attachments, errors, warnings);
   const counts = { cards: cards.length, materials: materials.size, files: attachments.length };
-  return { materials, counts, errors, warnings };
+  return { cards, materials, counts, errors, warnings };
 }
