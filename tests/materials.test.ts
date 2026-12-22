@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { cp, mkdir, mkdtemp, rm, rename, readFile, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { validateContent } from '../scripts/materials.ts';
+
+const fixtures = fileURLToPath(new URL('./fixtures/materials/content/', import.meta.url));
+const scope = join('materials', 'subject-databases', 'offering-db-2025-autumn');
+const authorA = join(scope, 'material-db-lab-01-author-a');
+const authorB = join(scope, 'material-db-lab-01-author-b');
+const unknownMaterial = join('materials', 'unassigned', 'material-unknown');
+
+async function copyFixture(t: TestContext): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'ud-materials-'));
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const content = join(root, 'content');
+  await cp(fixtures, content, { recursive: true });
+  return content;
+}
+
+async function editCard(root: string, directory: string, edit: (source: string) => string) {
+  const path = join(root, directory, 'index.md');
+  await writeFile(path, edit(await readFile(path, 'utf8')), 'utf8');
+}
+
+test('принимает две авторские работы, общий материал и материал без предмета', async () => {
+  const { materials, errors } = await validateContent(fixtures);
+  assert.deepEqual(errors, []);
+  assert.deepEqual([...materials.keys()].sort(), [
+    'material-db-lab-01-author-a',
+    'material-db-lab-01-author-b',
+    'material-db-reference',
+    'material-unknown',
+  ]);
+  assert.deepEqual(materials.get('material-db-lab-01-author-a')?.files, [
+    'files/report.md', 'files/src/index.md', 'files/src/queries.sql',
+  ]);
+  assert.deepEqual(materials.get('material-db-lab-01-author-b')?.files, ['files/report.md']);
+  assert.deepEqual(materials.get('material-db-reference')?.files, []);
+});
+
+test('позволяет уточнить проведение и переместить папку, сохранив ID и вложения', async t => {
+  const root = await copyFixture(t);
+  const newPath = join(scope, 'material-unknown');
+  await rename(join(root, unknownMaterial), join(root, newPath));
+  await editCard(root, newPath, source => source.replace(
+    'tags: [tag-sql]', 'tags: [tag-sql]\nsubject: subject-databases\noffering: offering-db-2025-autumn',
+  ));
+  const { materials, errors } = await validateContent(root);
+  assert.deepEqual(errors, []);
+  assert.match(materials.get('material-unknown')?.path ?? '', /offering-db-2025-autumn\/material-unknown\/index\.md$/);
+  assert.deepEqual(materials.get('material-unknown')?.files, ['files/example.sql']);
+});
+
+test('отклоняет дубли ID и карточку в неверном каталоге', async t => {
+  const root = await copyFixture(t);
+  await editCard(root, authorB, source =>
+    source.replace('id: material-db-lab-01-author-b', 'id: material-db-lab-01-author-a'));
+  const { errors } = await validateContent(root);
+  assert.match(errors.join('\n'), /повторяющийся ID material-db-lab-01-author-a/);
+  assert.match(errors.join('\n'), /ожидаемый путь/);
+});
+
+test('отклоняет расхождение предмета карточки и проведения', async t => {
+  const root = await copyFixture(t);
+  const otherSubject = join(root, 'subjects', 'subject-other.md');
+  await writeFile(otherSubject, '---\nid: subject-other\ntitle: Другой предмет\n---\n\nОписание другого предмета.\n');
+  const newPath = join('materials', 'subject-other', 'offering-db-2025-autumn', 'material-db-lab-01-author-b');
+  await mkdir(join(root, dirname(newPath)), { recursive: true });
+  await rename(join(root, authorB), join(root, newPath));
+  await editCard(root, newPath, source => source.replace('subject: subject-databases', 'subject: subject-other'));
+  const { errors } = await validateContent(root);
+  assert.match(errors.join('\n'), /предмет проведения: subject-databases/);
+});
+
+test('отличает неизвестного преподавателя от ссылки на отсутствующую запись', async t => {
+  const root = await copyFixture(t);
+  await editCard(root, authorB, source => source.replace('files:', 'teachers: [teacher-missing]\nfiles:'));
+  const { errors } = await validateContent(root);
+  assert.match(errors.join('\n'), /неизвестная ссылка в teachers: teacher-missing/);
+});
+
+test('проверяет участников проведения и охват назначения', async t => {
+  const root = await copyFixture(t);
+  const addCard = async (directory: string, id: string) => {
+    await mkdir(join(root, directory), { recursive: true });
+    await writeFile(join(root, directory, `${id}.md`), `---\nid: ${id}\ntitle: ${id}\n---\n`);
+  };
+  await addCard('groups', 'group-a');
+  await addCard('groups', 'group-b');
+  await addCard('teachers', 'teacher-a');
+  const path = join(root, 'offerings', 'offering-db-2025-autumn.md');
+  const source = await readFile(path, 'utf8');
+  const withAssignment = source.replace('subject: subject-databases', [
+    'subject: subject-databases',
+    'contexts:',
+    '  - group: group-a',
+    'teaching:',
+    '  - teacher: teacher-a',
+    '    groups: [group-a]',
+  ].join('\n'));
+  await writeFile(path, withAssignment);
+  assert.deepEqual((await validateContent(root)).errors, []);
+
+  await writeFile(path, withAssignment
+    .replace('  - teacher: teacher-a', '  - teacher: teacher-missing')
+    .replace('    groups: [group-a]', '    groups: [group-b, group-missing]')
+    .replace('  - group: group-a', '  - group: group-a\n  - group: group-unknown'));
+  const { errors } = await validateContent(root);
+  assert.match(errors.join('\n'), /неизвестная группа в contexts: group-unknown/);
+  assert.match(errors.join('\n'), /неизвестный преподаватель в teaching: teacher-missing/);
+  assert.match(errors.join('\n'), /группа назначения вне проведения: group-b/);
+  assert.match(errors.join('\n'), /неизвестная группа в teaching: group-missing/);
+});
+
+test('проверяет лимит каждого вложенного файла, включая границу 10 МиБ', async t => {
+  const root = await copyFixture(t);
+  const nested = join(root, authorA, 'files', 'src', 'queries.sql');
+  await truncate(nested, 10 * 1024 * 1024);
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await truncate(nested, 10 * 1024 * 1024 + 1);
+  assert.match((await validateContent(root)).errors.join('\n'), /файл больше 10 МиБ: files\/src\/queries\.sql/);
+});
+
+test('обнаруживает отсутствующее вложение и выход из каталога files', async t => {
+  const root = await copyFixture(t);
+  await rm(join(root, authorB, 'files', 'report.md'));
+  assert.match((await validateContent(root)).errors.join('\n'), /вложение не найдено/);
+  await editCard(root, authorB, source => source.replace('files/report.md', 'files/../index.md'));
+  assert.match((await validateContent(root)).errors.join('\n'), /путь должен указывать внутрь files/);
+});

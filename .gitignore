@@ -1,0 +1,9 @@
+node_modules/
+/.local/
+/.astro/
+/dist/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

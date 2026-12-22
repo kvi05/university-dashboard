@@ -1,0 +1,32 @@
+{
+  "name": "university-dashboard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "find": "node scripts/find.ts",
+    "validate": "node scripts/validate-content.ts",
+    "validate:example": "node scripts/validate-content.ts tests/fixtures/materials/content",
+    "test": "node --test \"tests/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run validate"
+  },
+  "dependencies": {
+    "js-yaml": "4.3.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@types/node": "22.20.4",
+    "@types/sanitize-html": "2.16.2",
+    "astro": "7.5.3",
+    "lucide": "1.95.0",
+    "marked": "18.4.4",
+    "pagefind": "1.6.0",
+    "sanitize-html": "2.19.0",
+    "typescript": "5.9.3"
+  }
+}
