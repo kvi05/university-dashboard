@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Card, Fields, Kind } from '../scripts/cards.ts';
-import { makeCatalog, matchesScope, periodName } from '../src/lib/catalog.ts';
+import { groupLabel, makeCatalog, matchesScope, periodName } from '../src/lib/catalog.ts';
 import { fileKey } from '../src/lib/downloads.ts';
 
 function card(kind: Kind, id: string, data: Fields = {}): Card {
@@ -67,4 +67,32 @@ test('пути вложений сохраняют папки, HTML выдаёт
   assert.equal(fileKey('m','files/Блок 1/A.py'), 'm/files/Блок 1/A.py');
   assert.equal(fileKey('m','files/Блок 2/A.py'), 'm/files/Блок 2/A.py');
   assert.equal(fileKey('m','files/site/index.html'), 'm/files/site/index.html.download');
+});
+
+test('один ID группы сохраняет названия по годам и отдельные формы контроля по семестрам', () => {
+  const { get } = makeCatalog([
+    card('groups','class-a',{ program:'major', curriculum_history:[
+      { academic_year:'2024/2025', revision:'r1', spring:2 },
+      { academic_year:'2025/2026', name:'Группа-22', revision:'r1', autumn:3 },
+      { academic_year:'2026/2027', name:'Группа-32', revision:'r1', autumn:5 },
+    ] }),
+    card('programs','major',{ department:'faculty' }), card('departments','unit'),
+    card('subjects','algorithms'), card('subjects','math'),
+    card('curricula','plan',{ program:'major', revisions:[{ id:'r1', placements:[
+      { id:'second', subject:'algorithms', semester:2, department:'unit', assessments:['Зачёт'] },
+      { id:'third', subject:'algorithms', semester:3, department:'unit', assessments:['Экзамен'] },
+      { id:'fifth', subject:'math', semester:5, assessments:['Экзамен','Курсовая работа'] },
+    ] }] }),
+  ], new Map());
+  const group = get('class-a')!;
+  assert.equal(groupLabel(group, '2025/2026-autumn'), 'Группа-22');
+  assert.equal(groupLabel(group, '2026/2027-autumn'), 'Группа-32');
+  assert.match(groupLabel(group, '2024/2025-spring'), /не указан/);
+  const subject = get('algorithms')!;
+  assert.deepEqual(subject.placements.map(p => p.assessments), [['Зачёт'],['Экзамен']]);
+  assert.deepEqual(get('math')!.placements[0].assessments, ['Экзамен','Курсовая работа']);
+  assert.ok(matchesScope(subject.scopes, { group:'class-a', department:'faculty', period:'2024/2025-spring', semester:'2' }));
+  assert.ok(matchesScope(subject.scopes, { group:'class-a', department:'unit', period:'2025/2026-autumn', semester:'3' }));
+  assert.ok(!matchesScope(subject.scopes, { group:'class-a', period:'2026/2027-autumn' }));
+  assert.ok(!subject.related.some(id => get(id)?.kind === 'offerings'));
 });

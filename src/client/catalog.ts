@@ -1,4 +1,4 @@
-import { matchesScope, type Scope } from '../lib/catalog.ts';
+import { matchesScope, unique, type Scope } from '../lib/catalog.ts';
 import { base, get, put, saved } from './storage.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -21,7 +21,8 @@ const cards = Array.from(list.querySelectorAll<HTMLElement>('.entry')).map(el =>
   el, id: el.dataset.id!, kind: el.dataset.kind!, text: normalize(el.dataset.search || ''),
   names: (JSON.parse(el.dataset.names!) as string[]).map(normalize),
   description: el.querySelector('p')!.textContent || '',
-  filters: JSON.parse(el.dataset.filters!) as { scopes: Scope[]; type: string; tag: string[]; coverage: string },
+  facts: el.querySelector('.entry-bottom span')!.textContent || '',
+  filters: JSON.parse(el.dataset.filters!) as { scopes: Scope[]; type: string; tag: string[]; coverage: string; assessments: Record<string,string[]> },
 }));
 if (favorites) {
   byId('heading').textContent = 'Избранное';
@@ -116,6 +117,20 @@ function render() {
     if (!card.el.hidden) {
       const description = card.el.querySelector('p')!;
       description.textContent = rank(card) === 3 && bodyHits.get(card.id) || card.description;
+      if (card.kind === 'subjects') {
+        const footer = card.el.querySelector('.entry-bottom span')!;
+        footer.textContent = card.facts;
+        if (scope.semester || scope.period) {
+          const selected = scopes.filter(s => matchesScope([s],scope));
+          const planned = unique(selected.flatMap(s => s.placement ? card.filters.assessments[s.placement] ?? [] : []));
+          const semester = unique(selected.map(s => s.semester || ''));
+          if (semester.length === 1) {
+            description.textContent = [semester[0] + '-й семестр', ...planned].join(' · ');
+            const teachers = unique(selected.map(s => s.teacher || ''));
+            footer.textContent = teachers.length ? teachers.map(id => document.querySelector<HTMLElement>(`[data-id="${id}"] h3`)?.textContent).join(', ') : 'По учебному плану';
+          }
+        }
+      }
       if (list.children[count] !== card.el) list.insertBefore(card.el, list.children[count] || null);
       count++;
     }

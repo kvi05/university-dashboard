@@ -49,6 +49,7 @@ export function bodyHtml(entry: Entry) {
 
 export function searchTerms(e: Entry) {
   const text = [e.title, e.id, ...e.aliases, e.data.code, e.data.author, e.hint, ...e.meta, ...e.tags.map(db.title)];
+  if (e.kind === 'subjects') text.push(...e.placements.flatMap(p => p.assessments ?? []));
   if (import.meta.env.DEV) text.push(e.body);
   return text.filter(Boolean).join(' ');
 }

@@ -3,18 +3,18 @@ import Layout from '../components/Layout.astro';
 import EntryCard from '../components/EntryCard.astro';
 import Icon from '../components/Icon.astro';
 import { db, base } from '../lib/data.ts';
-import { types, periodName, unique, str, materialName, type Category } from '../lib/catalog.ts';
+import { types, periodName, periodOrder, unique, str, materialName, type Category } from '../lib/catalog.ts';
 
 const featured = ['subjects','teachers','materials'] as const;
 const kinds = Object.keys(types) as Category[];
 const extras = kinds.filter(k => !featured.some(t => k === t) && db.select(k).length);
-const choices = (kind: Category) => db.select(kind).map(e => [e.id, e.title]);
+const choices = (kind: Category) => db.select(kind).map(e => [e.id, kind === 'groups' ? [e.title,...e.aliases].join(' / ') : e.title]);
 const values = (keys: string[], label: (id: string) => string = x => x) => unique(keys).map(id => [id, label(id)]);
 const options = [
   { key: 'department', title: 'Подразделение', values: choices('departments') },
   { key: 'program', title: 'Направление', values: choices('programs') },
   { key: 'group', title: 'Учебная группа', values: choices('groups') },
-  { key: 'period', title: 'Период', values: values(db.all.map(e => e.period).sort().reverse(), periodName) },
+  { key: 'period', title: 'Период', values: values(unique(db.all.flatMap(e => e.scopes.map(s => s.period || ''))).sort((a,b) => periodOrder(a) - periodOrder(b)), periodName) },
   { key: 'semester', title: 'Семестр по плану', values: values(db.all.flatMap(e => e.scopes.map(s => s.semester || '')).sort((a,b) => +a - +b), n => n+'-й семестр') },
   { key: 'teacher', title: 'Преподаватель', values: choices('teachers') },
   { key: 'type', title: 'Тип материала', values: values(db.select('materials').map(e => str(e.data.type)),materialName) },

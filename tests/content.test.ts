@@ -165,3 +165,39 @@ test('CLI возвращает JSON и предсказуемые коды дл�
   assert.equal(run('validate-content', root, 'extra').status, 1);
   assert.equal(run('validate-content', 'missing').output.counts, null);
 });
+
+test('история группы согласована с планом, семестром и размещением проведения', async t => {
+  const { root, card } = await setup(t);
+  await card('departments/unit');
+  await card('subjects/course');
+  await card('programs/program-a');
+  const history = `program: program-a
+curriculum_history:
+  - {academic_year: "2025/2026", name: Группа-22, revision: rev, autumn: 3}`;
+  const plan = `program: program-a
+revisions:
+  - id: rev
+    placements:
+      - {id: first, subject: course, semester: 2, department: unit, assessments: [Зачёт]}
+      - {id: second, subject: course, semester: 3, department: unit, assessments: [Экзамен]}`;
+  await card('curricula/plan', plan);
+  await card('groups/group-a', history);
+  const offering = `subject: course
+period: {academic_year: "2025/2026", term: autumn}
+contexts: [{group: group-a, curriculum_revision: rev, placement: second}]`;
+  await card('offerings/offering',offering);
+  const errors = async () => (await validateContent(root)).errors.join('\n');
+  assert.equal(await errors(), '');
+  await card('offerings/offering', offering.replace('second','first'));
+  assert.match(await errors(), /не соответствует периоду/);
+  await card('offerings/offering', offering);
+  await card('groups/group-a',history.replace('autumn: 3','autumn: 5'));
+  assert.match(await errors(), /семестр отсутствует/);
+  await card('groups/group-a',history.replace('revision: rev','revision: other'));
+  assert.match(await errors(), /неизвестная версия плана/);
+  await card('groups/group-a',history);
+  await card('curricula/plan',plan.replace('department: unit','department: unknown'));
+  assert.match(await errors(), /неизвестное подразделение/);
+  await card('curricula/plan',plan.replace('[Зачёт]','Зачёт'));
+  assert.match(await errors(), /assessments: ожидается список/);
+});

@@ -46,8 +46,9 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
   // Сначала регистрируем ID. Ссылка может вести к записи из того же набора правок.
   const byId = new Map<string, Card>();
   const locations = new Map<string, string>();
-  const revisions = new Set<string>();
-  const placements = new Map<string, { revision: string; subject: string }>();
+  const revisions = new Map<string, { program: unknown; semesters: Set<number> }>();
+  const placements = new Map<string, { revision: string; subject: string; semester: unknown }>();
+  const history = new Map<string, { revision: string; semester: number }>();
 
   function register(value: string, location: string) {
     const first = locations.get(value);
@@ -71,7 +72,8 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
         const row = fields(item, key);
         const revision = id(row.id, `${key}.id`);
         register(revision, `${path}: ${key}`);
-        revisions.add(revision);
+        const semesters = new Set<number>();
+        revisions.set(revision, { program: data.program, semesters });
         for (const [j, value] of list(row, 'placements').entries()) {
           const field = `${key}.placements[${j}]`;
           const entry = fields(value, field);
@@ -81,12 +83,44 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
           if (byId.get(subject)?.kind !== 'subjects') errors.push(`${path}: ${field}.subject: неизвестный предмет: ${subject}`);
           if (typeof entry.semester !== 'number' || !Number.isInteger(entry.semester) || entry.semester < 1) {
             errors.push(`${path}: ${field}.semester: ожидается положительный целый номер семестра`);
+          } else semesters.add(entry.semester);
+          if (entry.department !== undefined && byId.get(id(entry.department, `${field}.department`))?.kind !== 'departments') {
+            errors.push(`${path}: ${field}.department: неизвестное подразделение: ${entry.department}`);
           }
-          placements.set(placement, { revision, subject });
+          list(entry, 'assessments').forEach((value, n) => nonempty(value, `${field}.assessments[${n}]`));
+          placements.set(placement, { revision, subject, semester: entry.semester });
         }
       }
     } catch (error) {
       errors.push(`${path}: ${message(error)}`);
+    }
+  }
+
+  for (const group of cards.filter(c => c.kind === 'groups')) {
+    try {
+      for (const [i, value] of list(group.data, 'curriculum_history').entries()) {
+        const key = `curriculum_history[${i}]`;
+        const record = fields(value, key);
+        checkPeriod(record, key);
+        if (record.name !== undefined) nonempty(record.name, `${key}.name`);
+        const revision = id(record.revision, `${key}.revision`);
+        const plan = revisions.get(revision);
+        if (!plan) throw new Error(`${key}: неизвестная версия плана: ${revision}`);
+        if (plan.program && group.data.program && plan.program !== group.data.program) {
+          throw new Error(`${key}: учебный план относится к другой программе`);
+        }
+        if (record.autumn === undefined && record.spring === undefined) throw new Error(`${key}: укажите autumn или spring`);
+        for (const term of ['autumn', 'spring']) {
+          const semester = record[term];
+          if (semester === undefined) continue;
+          if (typeof semester !== 'number' || !plan.semesters.has(semester)) throw new Error(`${key}.${term}: семестр отсутствует в версии плана`);
+          const period = `${group.id}/${record.academic_year}/${term}`;
+          if (history.has(period)) throw new Error(`${key}: повторная привязка периода ${period}`);
+          history.set(period, { revision, semester });
+        }
+      }
+    } catch (error) {
+      errors.push(`${group.path}: ${message(error)}`);
     }
   }
 
@@ -126,9 +160,9 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
         if (data.parent !== undefined) reference(data.parent, 'parent', 'departments', 'неизвестное подразделение');
         if (data.parent === undefined && data.university === undefined) warn('не указан вуз или родительское подразделение');
       }
-      if (kind === 'programs') {
+      if (kind === 'programs' || kind === 'curricula') {
         if (data.department !== undefined) reference(data.department, 'department', 'departments', 'неизвестное подразделение');
-        else warn('нет department, направление не попадёт в выборку по факультету');
+        else if (kind === 'programs') warn('нет department, направление не попадёт в выборку по факультету');
       }
       if (kind === 'groups' || kind === 'curricula') {
         if (data.program !== undefined) reference(data.program, 'program', 'programs', 'неизвестная программа');
@@ -157,6 +191,11 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
         const group = id(context.group, `${key}.group`);
         reference(group, `${key}.group`, 'groups', 'неизвестная группа в contexts');
         groups.add(group);
+        const period = data.period as Fields | undefined;
+        const expected = history.get(`${group}/${period?.academic_year}/${period?.term}`);
+        if (expected && context.curriculum_revision && expected.revision !== context.curriculum_revision) {
+          issue(`${key}: версия плана не совпадает с историей группы`);
+        }
         if (context.curriculum_revision !== undefined && !revisions.has(id(context.curriculum_revision, `${key}.curriculum_revision`))) {
           issue(`${key}: неизвестная версия плана: ${context.curriculum_revision}`);
         }
@@ -165,6 +204,9 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
           if (!placement) issue(`${key}: неизвестное размещение: ${context.placement}`);
           else {
             if (placement.subject !== data.subject) issue(`${key}: предмет размещения не совпадает с проведением`);
+            if (expected && (expected.semester !== placement.semester || expected.revision !== placement.revision)) {
+              issue(`${key}: размещение не соответствует периоду учебной группы`);
+            }
             if (context.curriculum_revision !== undefined && placement.revision !== context.curriculum_revision) {
               issue(`${key}: размещение относится к другой версии плана`);
             }

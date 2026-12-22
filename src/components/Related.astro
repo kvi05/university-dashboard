@@ -1,0 +1,55 @@
+---
+import Icon from './Icon.astro';
+import { type Entry, types, groupLabel, periodName } from '../lib/catalog.ts';
+import { db, url } from '../lib/data.ts';
+const { item } = Astro.props as { item: Entry };
+const sections = [false,true].flatMap(context => {
+  const links = (context ? item.contextual : item.related).map(k => db.get(k)!);
+  return [...new Set(links.map(e => e.kind))]
+    .filter(k => k !== 'notes' && k !== 'tags' && !(item.kind === 'curricula' && k === 'subjects'))
+    .map(kind => ({
+      kind, context,
+      title: kind === 'materials' && item.kind === 'teachers' && !context ? 'Работы у преподавателя' : types[kind][1],
+      items: links.filter(e => e.kind === kind).sort((a,b) => a.title.localeCompare(b.title,'ru')),
+    }));
+});
+const label = (link: Entry) => link.kind === 'groups' ? groupLabel(link, item.period) : link.title;
+const subtitle = (link: Entry) => {
+  if (link.kind === 'materials') return [link.hint, link.period && periodName(link.period)].filter(Boolean).join(' · ');
+  if (link.kind === 'groups' && !item.period && link.aliases.length) return 'Ранее ' + link.aliases.join(', ');
+  if (link.kind === 'subjects' && link.placements.length) return link.meta.slice(0,2).join(' · ');
+  return '';
+};
+---
+{sections.length > 0 && <section class="side-section relations">
+  <h2>Связанные записи</h2>
+  {sections.map(({kind, title, items, context}) => <section class="relation-group" data-kind={kind}>
+    <h3><span><Icon name={kind} size={17}/></span>{title}<small>{items.length}</small></h3>
+    {context && <div class="via">Через проведение</div>}
+    {items.map((link, index) => index < 3 && <a href={url(link.id)}>
+      <span>{label(link)}{subtitle(link) && <small>{subtitle(link)}</small>}</span>
+      <Icon name="ChevronRight" size={16}/>
+    </a>)}
+    {items.length > 3 && <details>
+      <summary>Ещё {items.length - 3}<Icon name="ChevronDown" size={16}/></summary>
+      {items.slice(3).map(link => <a href={url(link.id)}>{label(link)}<Icon name="ChevronRight" size={16}/></a>)}
+    </details>}
+  </section>)}
+  {item.kind === 'materials' && item.contextual.some(k => db.get(k)?.kind === 'teachers') &&
+    <p>Связь с проведением не подтверждает, кто проверял работу.</p>}
+</section>}
+<style>
+  .relations > h2 { margin: 0 0 18px }
+  .relation-group + .relation-group { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 15px }
+  .relation-group h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: .92rem; font-weight: 665 }
+  .relation-group h3 span { display: grid; place-items: center; background: var(--tint); color: var(--accent); height: 32px; width: 32px; flex: none; border-radius: 10px }
+  .relation-group h3 small { font-size: .8rem; color: var(--muted); font-weight: 520; margin-left: auto }
+  .relation-group a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; margin: 0 -9px; border-radius: 9px; line-height: 1.43; font-size: .9rem; color: #214f9e; font-weight: 525 }
+  .relation-group a:hover { background: #f0f5ff; color: #1649bf; text-decoration: none }
+  .relation-group a :global(svg) { color: #7e94b4 }
+  .relation-group a + a { border-top: 1px dashed #e4ecf7 }
+  .via, .relation-group a small { display: block; font-size: .8rem; line-height: 1.45; color: var(--muted); font-weight: 450; margin-top: 4px }
+  .via { margin: 9px 0 -2px }
+  .relation-group summary { display: flex; align-items: center; gap: 6px; list-style: none; color: var(--blue); font-size: .86rem; font-weight: 550; padding: 7px 0 }
+  .relation-group details[open] summary :global(svg) { transform: rotate(180deg) }
+</style>

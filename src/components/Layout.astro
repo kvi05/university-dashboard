@@ -4,12 +4,12 @@ import '@fontsource-variable/inter';
 import '../styles/site.css';
 import Icon from './Icon.astro';
 import { base, db, repo } from '../lib/data.ts';
-import { periodName, unique } from '../lib/catalog.ts';
+import { periodName, periodOrder, unique } from '../lib/catalog.ts';
 
 interface Props { title?: string; section?: 'catalog' | 'about'; }
 const { title, section = 'catalog' } = Astro.props;
 const groups = db.select('groups');
-const periods = (id: string) => unique(db.select('offerings').filter(e => e.scopes.some(s => s.group === id)).map(e => e.period)).sort().reverse();
+const periods = (id: string) => unique(db.get(id)!.scopes.map(s => s.period || '')).sort((a,b) => periodOrder(a) - periodOrder(b));
 const heading = title ? `${title} · База знаний УлГТУ` : 'База знаний УлГТУ';
 ---
 <!doctype html>
@@ -56,13 +56,13 @@ const heading = title ? `${title} · База знаний УлГТУ` : 'Баз
         <label>Учебная группа
           <select name="group" id="choose-group" required>
             <option value="" disabled selected>Выберите группу</option>
-            {groups.map(g => <option value={g.id} data-periods={JSON.stringify(periods(g.id))}>{g.title}</option>)}
+            {groups.map(g => <option value={g.id} data-periods={JSON.stringify(periods(g.id))} data-history={JSON.stringify(g.data.curriculum_history || [])}>{[g.title, ...g.aliases].join(' / ')}</option>)}
           </select>
         </label>
         <label>Период
           <select name="period" id="choose-period">
             <option value="">Все периоды</option>
-            {unique(groups.flatMap(g => periods(g.id))).sort().reverse().map(key => <option value={key}>{periodName(key)}</option>)}
+            {unique(groups.flatMap(g => periods(g.id))).sort((a,b) => periodOrder(a) - periodOrder(b)).map(key => <option value={key}>{periodName(key)}</option>)}
           </select>
         </label>
         <label class="remember"><input id="remember" type="checkbox" checked /> Запомнить на этом устройстве</label>
