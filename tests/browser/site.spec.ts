@@ -18,6 +18,117 @@ test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('каталог раскрывается по десять строк и учитывает ширину и вид', async ({ page, isMobile }) => {
+  await page.goto('./');
+  const cards = page.locator('.entry:visible');
+  const count = await page.locator('.entry').count();
+  const size = isMobile ? 10 : 30;
+  const more = page.getByRole('button', { name: 'Показать ещё' });
+  const all = page.getByRole('button', { name: 'Показать все', exact: true });
+  await expect(cards).toHaveCount(size);
+  await expect(page.locator('#total')).toHaveText(String(count));
+  await more.click();
+  await expect(cards).toHaveCount(size * 2);
+  await all.click();
+  await expect(cards).toHaveCount(count);
+  await expect(more).toBeHidden();
+  await page.getByRole('button', { name: 'Свернуть' }).click();
+  await page.getByRole('button', { name: 'Список' }).click();
+  await expect(cards).toHaveCount(10);
+  await more.click();
+  await expect(cards).toHaveCount(20);
+  await page.locator('[data-tab=subjects]').click();
+  await expect(cards).toHaveCount(10);
+  await page.locator('[data-tab=materials]').click();
+  await expect(more).toBeHidden();
+  await expect(all).toBeHidden();
+  await fits(page);
+  await page.locator('[data-tab=""]').click();
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.getByRole('button', { name: 'Плитка' }).click();
+  await expect(cards).toHaveCount(20);
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expect(cards).toHaveCount(10);
+});
+
+test('поиск в длинном фильтре, пустой результат, выбор и сброс', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#filters').click();
+  const field = page.getByRole('combobox', { name: 'Подразделение' });
+  await field.click();
+  const list = page.getByRole('listbox', { name: 'Подразделение' });
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  await fits(page);
+  await field.fill('xyzxyz');
+  await expect(page.getByText('Нет совпадений', { exact: true }).filter({ visible: true })).toBeVisible();
+  await field.press('Enter');
+  await expect(field).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.getByRole('option')).toHaveCount(0);
+  await expect(page.locator('#active')).toBeHidden();
+  await field.fill('фИст');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  await field.press('Enter');
+  await expect(page).toHaveURL(/department=department-fist/);
+  await expect(field).toHaveValue(/Факультет/);
+  await field.click();
+  await field.fill('эконом');
+  await field.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(field).toHaveValue(/Факультет/);
+  await page.locator('#active button').click();
+  await expect(field).toHaveValue('Все');
+  await field.click();
+  await field.press('ArrowDown');
+  await field.press('Enter');
+  await expect(page.locator('#active')).toBeVisible();
+  await page.locator('#criteria button[type=reset]').click();
+  await expect(field).toHaveValue('Все');
+  await expect(page.locator('#active')).toBeHidden();
+});
+
+test('план показывает выбранный семестр на месте и сохраняет прямые ссылки', async ({ page }) => {
+  await page.goto('card/' + plan + '/');
+  const visible = page.locator('.term:visible');
+  await expect(page.getByRole('button', { name: 'Один семестр' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(visible).toHaveCount(1);
+  await expect(visible.locator('h3')).toHaveText('1-й семестр');
+  const third = page.getByRole('link', { name: '3-й семестр', exact: true });
+  await third.click();
+  await expect(third).toHaveAttribute('aria-current', 'true');
+  await expect(third).toBeInViewport();
+  await expect(visible.locator('h3')).toHaveText('3-й семестр');
+  await expect(page).toHaveURL(/#planrev-ivt-ai-2024-r1-s3$/);
+  await fits(page);
+  await page.reload();
+  await expect(visible.locator('h3')).toHaveText('3-й семестр');
+  await page.goto('card/' + plan + '/#planrev-ivt-ai-2024-r1-s5');
+  await expect(visible.locator('h3')).toHaveText('5-й семестр');
+  await page.getByRole('button', { name: 'Все семестры' }).click();
+  await expect(visible).toHaveCount(8);
+  await page.reload();
+  await expect(visible).toHaveCount(8);
+  await page.getByRole('button', { name: 'Один семестр' }).click();
+  await expect(visible.locator('h3')).toHaveText('5-й семестр');
+});
+
+test('в учебном плане слова в формах контроля не разрываются', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 861, height: 900 });
+  await page.goto('card/' + plan + '/');
+  await page.getByRole('button', { name: 'Все семестры' }).click();
+  await fits(page);
+  const badges = page.locator('.assessments span');
+  await expect(badges.first()).toBeVisible();
+  const broken = await badges.evaluateAll(nodes => nodes.flatMap(node => {
+    const range = document.createRange();
+    return [...node.textContent.matchAll(/\p{L}+/gu)].filter(word => {
+      range.setStart(node.firstChild!, word.index);
+      range.setEnd(node.firstChild!, word.index + word[0].length);
+      return range.getClientRects().length > 1;
+    }).map(word => word[0]);
+  }));
+  expect(broken).toEqual([]);
+});
+
 test('поиск по сокращению и тексту через Pagefind, пустая выдача и избранное', async ({ page }) => {
   await page.goto('./');
   const search = page.locator('#query');
@@ -52,7 +163,8 @@ test('выбор учебной группы и периода, смена се�
   await expect(course).toContainText('Горшков');
   await fits(page);
   await page.locator('#filters').click();
-  await page.selectOption('#criteria select[name=period]', '2024/2025-spring');
+  await page.getByRole('combobox', { name: 'Период' }).click();
+  await page.getByRole('option', { name: 'Весна 2025' }).click();
   await expect(course).toContainText('2-й семестр · Зачёт');
   await expect(course).not.toContainText('Горшков');
   await page.reload();
@@ -68,6 +180,7 @@ test('выбор учебной группы и периода, смена се�
 test('план → предмет → проведение → материал, GitHub, ZIP и отдельный файл', async ({ page }) => {
   await page.goto('card/' + plan + '/');
   await fits(page);
+  await page.getByRole('button', { name: 'Все семестры' }).click();
   await page.locator('.terms a[aria-label="3-й семестр"]').click();
   await page.locator('.term:target a[href*="/subject-aisd/"]').click();
   await page.locator('.relation-group a[href*="/offering-aisd-gorshkov/"]').click();
@@ -107,7 +220,11 @@ test('выборки по восьми периодам ИВТ содержат 
   await page.locator('#filters').click();
   for (const [i, expected] of terms.entries()) {
     const period = periods[i];
-    await page.selectOption('#criteria select[name=period]', period);
+    await page.getByRole('combobox', { name: 'Период' }).click();
+    const label = (i % 2 ? 'Весна ' : 'Осень ') + (2024 + Math.ceil(i / 2));
+    await page.getByRole('option', { name: label }).click();
+    const showAll = page.locator('#show-all');
+    if (await showAll.isVisible()) await showAll.click();
     const actual = await page.locator('.entry:visible h3 a').evaluateAll(links =>
       links.map(a => (a as HTMLAnchorElement).pathname).sort());
     expect(actual, period).toEqual(expected);

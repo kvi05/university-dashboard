@@ -8,7 +8,9 @@ import { types, groupOption, periodName, periodOrder, unique, str, materialName,
 const featured = ['subjects','teachers','materials'] as const;
 const kinds = Object.keys(types) as Category[];
 const extras = kinds.filter(k => !featured.some(t => k === t) && db.select(k).length);
-const choices = (kind: Category) => db.select(kind).map(e => [e.id, kind === 'groups' ? groupOption(e) : e.title]);
+const choices = (kind: Category) => db.select(kind).map(e => [
+  e.id, kind === 'groups' ? groupOption(e) : e.title, [...e.aliases, str(e.data.code)].join(' ').trim(),
+]);
 const values = (keys: string[], label: (id: string) => string = x => x) => unique(keys).map(id => [id, label(id)]);
 const options = [
   { key: 'department', title: 'Подразделение', values: choices('departments') },
@@ -43,6 +45,7 @@ const hints = unique([db.select('subjects')[0]?.aliases[0],db.select('teachers')
     <div class="catalog-title">
       <h2 id="heading">Каталог</h2>
       <span class="count" id="total" role="status">{db.all.length}</span>
+      <button class="quiet" id="show-all" aria-controls="entries" hidden>Показать все</button>
       <div class="tools">
         <button id="filters" class="btn" aria-expanded="false" aria-controls="criteria"><Icon name="SlidersHorizontal" size={17}/>Фильтры<span class="filter-count" hidden></span></button>
         <div class="switch">
@@ -64,12 +67,22 @@ const hints = unique([db.select('subjects')[0]?.aliases[0],db.select('teachers')
       }
     </div>
     <form class="filter-form" id="criteria" hidden>
-      {options.map(f => <label>{f.title}
-        <select name={f.key}>
+      {options.map(f => <div class="filter-field">
+        <label for={'filter-'+f.key}>{f.title}</label>
+        <select name={f.key} hidden>
           <option value="">Все</option>
-          {f.values.map(([value, name]) => <option value={value}>{name}</option>)}
+          {f.values.map(([value, name, aliases]) => <option value={value} data-aliases={aliases || undefined}>{name}</option>)}
         </select>
-      </label>)}
+        <div class="filter-input">
+          <input id={'filter-'+f.key} role="combobox" autocomplete="off" aria-autocomplete="list"
+            aria-expanded="false" aria-controls={'options-'+f.key} placeholder="Поиск по списку" />
+          <Icon name="ChevronDown" size={17}/>
+        </div>
+        <div class="filter-options" hidden>
+          <div id={'options-'+f.key} role="listbox" aria-label={f.title}></div>
+          <p role="status" hidden>Нет совпадений</p>
+        </div>
+      </div>)}
       <div class="modal-actions"><button class="quiet" type="reset"><Icon name="RotateCcw" size={16}/>Сбросить</button><button type="submit" class="btn primary">Готово</button></div>
     </form>
     <div class="current" id="active" hidden></div>
@@ -77,6 +90,7 @@ const hints = unique([db.select('subjects')[0]?.aliases[0],db.select('teachers')
     <div class="entries" id="entries">
       {db.all.map(item => <EntryCard item={item}/>)}
     </div>
+    <button class="btn" id="show-more" aria-controls="entries" hidden>Показать ещё <Icon name="ChevronDown" size={18}/></button>
     <div id="empty" class="empty" hidden>
       <Icon name="Search" size={33}/>
       <h3>Ничего не найдено</h3>

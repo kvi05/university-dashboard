@@ -8,8 +8,14 @@ const history = rows<PlanYear>(item.data, 'curriculum_history');
 const anchor = (revision: string, n: number) => `${revision}-s${n}`;
 const semesters = (r: Revision) => unique((r.placements || []).map(p => p.semester)).sort((a,b) => a-b);
 ---
-{revisions.map((revision, i) => <section class="syllabus">
-  <h2>{revisions.length > 1 ? 'Версия плана ' + (i+1) : 'Предметы по семестрам'}</h2>
+{revisions.map((revision, i) => <section class="syllabus" data-plan>
+  <div class="plan-heading">
+    <h2>{revisions.length > 1 ? 'Версия плана ' + (i+1) : 'Предметы по семестрам'}</h2>
+    <div class="plan-view" role="group" aria-label="Вид учебного плана" hidden>
+      <button data-mode="all" aria-pressed="false">Все семестры</button>
+      <button data-mode="single" aria-pressed="true">Один семестр</button>
+    </div>
+  </div>
   <nav class="terms" id={'terms-'+revision.id} aria-label="Перейти к семестру">
     {semesters(revision).map(n => <a href={'#'+anchor(revision.id,n)} aria-label={n+'-й семестр'}>{n}</a>)}
   </nav>
@@ -47,12 +53,71 @@ const semesters = (r: Revision) => unique((r.placements || []).map(p => p.semest
       </a>)}</div>
   </div>)}
 </section>}
+<script>
+  import { get, put } from '../client/storage.ts';
+
+  for (const plan of document.querySelectorAll<HTMLElement>('[data-plan]')) {
+    const terms = Array.from(plan.querySelectorAll<HTMLElement>('.term'));
+    if (terms.length < 2) continue;
+    const links = plan.querySelectorAll<HTMLAnchorElement>('.terms a');
+    const controls = plan.querySelector<HTMLElement>('.plan-view')!;
+    const buttons = controls.querySelectorAll('button');
+    const fromHash = () => terms.find(term => '#' + term.id === location.hash);
+    let selected = fromHash() ?? terms[0];
+    let single = get('plan-view') !== 'all';
+
+    function display() {
+      plan.classList.toggle('single', single);
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(single === (button.dataset.mode === 'single')));
+      }
+      terms.forEach((term, i) => {
+        term.hidden = single && term !== selected;
+        if (single && term === selected) links[i].setAttribute('aria-current', 'true');
+        else links[i].removeAttribute('aria-current');
+      });
+    }
+    for (const button of buttons) {
+      button.onclick = () => {
+        single = button.dataset.mode === 'single';
+        put('plan-view', button.dataset.mode!);
+        display();
+      };
+    }
+    links.forEach((link, i) => {
+      link.onclick = e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        selected = terms[i];
+        if (!single) return;
+        e.preventDefault();
+        history.replaceState(history.state, '', link.hash);
+        display();
+      };
+    });
+    window.addEventListener('hashchange', () => {
+      const target = fromHash();
+      if (!target) return;
+      selected = target;
+      display();
+    });
+    controls.hidden = false;
+    display();
+  }
+</script>
 <style>
   .syllabus { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 24px }
   .syllabus h2 { margin-bottom: 12px; font-size: 1.35rem }
+  .plan-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+  .plan-heading h2 { margin: 0 }
+  .plan-view { display: flex; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
+  .plan-view button { flex: 1; padding: 9px 12px; border-radius: 9px; font-size: .86rem; font-weight: 560; white-space: nowrap; color: var(--muted) }
+  .plan-view button:hover { color: var(--blue) }
+  .plan-view button[aria-pressed=true] { color: #174ccc; background: #e2edff }
   .terms { display: grid; grid-template-columns: repeat(auto-fit,minmax(45px,1fr)); gap: 8px; margin: 18px 0 }
   .terms a { padding: 10px 0; text-align: center; background: #ebf2ff; border: 1px solid #d6e4ff; color: #1c52c3; border-radius: 12px; font-weight: 620 }
-  .terms a:hover { color: white; background: var(--blue) }
+  .terms a:hover, .terms a[aria-current] { color: white; background: var(--blue); border-color: var(--blue) }
+  .single .term { margin-top: 0 }
+  .single .term header a { display: none }
   .term { margin-top: 26px }
   .term header { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #f0f5fc; border-radius: 12px; padding: 14px 16px }
   .term:target header { background: #e3edff }
@@ -64,10 +129,13 @@ const semesters = (r: Revision) => unique((r.placements || []).map(p => p.semest
   .discipline .unit { display: block; color: #596a83; font-weight: 420; margin-top: 4px; font-size: .83rem }
   .discipline a:hover, .term header a:hover { text-decoration: underline }
   .assessments, .term-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 44% }
+  .assessments { flex-shrink: 0; overflow-wrap: normal }
   .assessments span { padding: 4px 10px; font-weight: 525; color: #18665b; background: #e7f7f3; font-size: .81rem; border-radius: 8px }
   .assessments .exam { color: #814612; background: #fff1d9 }
   .term-links a { display: inline-flex; gap: 5px; align-items: center; font-size: .9rem; padding: 4px }
   @media(max-width: 600px) {
+    .plan-view { width: 100% }
+    .plan-view button { padding-inline: 4px; font-size: .8rem; white-space: normal }
     .terms { grid-template-columns: repeat(4,1fr) }
     .discipline { flex-direction: column; align-items: flex-start; gap: 9px }
     .term header { padding: 12px 10px }
