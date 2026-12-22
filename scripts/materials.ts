@@ -68,6 +68,7 @@ export async function validateContent(contentRoot: string) {
     const { data, path, title } = card;
     const directory = posix.dirname(path);
     const files = new Set<string>();
+    let wholeFolder = false;
     try {
       const subject = data.subject === undefined ? undefined : id(data.subject, 'subject');
       const offering = data.offering === undefined ? undefined : id(data.offering, 'offering');
@@ -83,9 +84,18 @@ export async function validateContent(contentRoot: string) {
           if (kind !== 'file' && kind !== 'directory') throw new Error('kind: ожидается file или directory');
           if (file.title !== undefined) nonempty(file.title, 'title');
           const parts = segments(nonempty(file.path, 'path'));
-          for (const attachedPath of await collectFiles(join(root, directory), parts, kind)) files.add(attachedPath);
+          if (parts.length === 1 && kind === 'directory') wholeFolder = true;
+          for (const attachedPath of await collectFiles(join(root, directory), parts, kind)) {
+            if (files.has(attachedPath)) warnings.push(`${path}: ${key}: повторное вложение ${attachedPath}`);
+            files.add(attachedPath);
+          }
         } catch (error) {
           errors.push(`${path}: ${key}: ${message(error)}`);
+        }
+      }
+      if (!wholeFolder && (await children(join(root, directory))).some(e => e.name === 'files' && e.isDirectory())) {
+        for (const file of await collectDirectory(join(root, directory, 'files'), ['files'])) {
+          if (!files.has(file)) errors.push(`${path}: вложение не объявлено в files: ${file}`);
         }
       }
     } catch (error) {

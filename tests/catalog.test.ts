@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Card, Fields, Kind } from '../scripts/cards.ts';
-import { groupLabel, makeCatalog, matchesScope, periodName } from '../src/lib/catalog.ts';
+import { groupLabel, groupOption, makeCatalog, matchesScope, periodName } from '../src/lib/catalog.ts';
 import { fileKey } from '../src/lib/downloads.ts';
 
 function card(kind: Kind, id: string, data: Fields = {}): Card {
@@ -60,6 +60,10 @@ test('заметка доступна по ID, явный период имее�
   assert.equal(item('inherited').parent, 'fall');
   assert.equal(item('inherited').period, item('fall').period);
   assert.equal(item('explicit').period, '2024/2025');
+  assert.ok(!matchesScope(item('explicit').scopes, { group:'group-a' }));
+  assert.ok(!matchesScope(item('explicit').scopes, { semester:'3' }));
+  assert.ok(!matchesScope(item('work').scopes, { group:'group-b', teacher:'one' }));
+  assert.ok(matchesScope(item('work').scopes, { group:'group-a', teacher:'one' }));
   assert.ok(!matchesScope(item('inherited').scopes, { group:'group-b' }));
 });
 
@@ -95,4 +99,56 @@ test('один ID группы сохраняет названия по года
   assert.ok(matchesScope(subject.scopes, { group:'class-a', department:'unit', period:'2025/2026-autumn', semester:'3' }));
   assert.ok(!matchesScope(subject.scopes, { group:'class-a', period:'2026/2027-autumn' }));
   assert.ok(!subject.related.some(id => get(id)?.kind === 'offerings'));
+});
+
+test('после расформирования и повторного использования номера старое проведение остаётся у прежней учебной группы', () => {
+  const before = item('fall').scopes;
+  const changed = dataset.map(e => e.id === 'group-a'
+    ? { ...e, title: 'ИВТ-22', data: { ...e.data, status: 'disbanded' } } : e);
+  const { get } = makeCatalog([...changed,
+    { ...card('groups', 'new-group', { program:'degree', predecessors:['group-a','group-b'] }), title:'ИВТ-22' },
+    card('offerings','new-year', {
+      subject:'course', period:{ academic_year:'2027/2028', term:'spring' },
+      contexts:[{ group:'new-group', placement:'new-place' }], teaching:[{ teacher:'two' }],
+    }),
+  ], new Map());
+  assert.deepEqual(get('fall')!.scopes, before);
+  assert.match(groupOption(get('group-a')!), /ИВТ-22 · расформирована/);
+  assert.equal(groupOption(get('new-group')!), 'ИВТ-22');
+  assert.ok(get('group-a')!.related.includes('new-group'));
+  assert.ok(!get('new-group')!.related.includes('fall'));
+  assert.ok(!matchesScope(get('example')!.scopes, { group:'new-group' }));
+  assert.ok(!matchesScope(get('course')!.scopes, { group:'new-group', period:'2025/2026-autumn' }));
+  assert.ok(matchesScope(get('course')!.scopes, { group:'new-group', teacher:'two', semester:'4' }));
+});
+
+test('смена преподавателя сохраняет обе границы назначения, исправление ошибочной фамилии убирает старую связь', () => {
+  const change = (teaching: Fields[]) => makeCatalog(dataset.map(e => e.id === 'fall'
+    ? { ...e, data: { ...e.data, teaching } } : e), new Map());
+  const assignments = [
+    { teacher:'one', valid_until:'2025-11-01' },
+    { teacher:'two', valid_from:'2025-11-01' },
+  ];
+  const changed = change(assignments);
+  assert.deepEqual(changed.get('fall')!.data.teaching, assignments);
+  for (const teacher of ['one','two']) assert.ok(changed.get(teacher)!.related.includes('fall'));
+  const corrected = change([{ teacher:'two' }]);
+  assert.ok(!corrected.get('one')!.related.includes('fall'));
+  assert.ok(!matchesScope(corrected.get('course')!.scopes, { teacher:'one', period:'2025/2026-autumn' }));
+  assert.ok(corrected.get('two')!.related.includes('fall'));
+});
+
+test('перенос заметки с явным периодом и охватом сохраняет её ID и выборку', () => {
+  const moved = makeCatalog(dataset.map(e => {
+    if (e.id === 'fall') return { ...e, data:{ ...e.data, notes:[] } };
+    if (e.id === 'course') return { ...e, data:{ ...e.data, notes:[
+      { id:'inherited', text:'Мой опыт', groups:['group-a'], period:{ academic_year:'2025/2026', term:'autumn' } },
+    ] } };
+    return e;
+  }), new Map());
+  const note = moved.get('inherited')!;
+  assert.equal(note.parent, 'course');
+  assert.equal(note.period, item('inherited').period);
+  assert.ok(matchesScope(note.scopes, { group:'group-a', period:'2025/2026-autumn' }));
+  assert.ok(!matchesScope(note.scopes, { group:'group-b' }));
 });

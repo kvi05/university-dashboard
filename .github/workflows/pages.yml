@@ -33,6 +33,10 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Установить Chromium для проверки сайта
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Проверить собранный сайт на широком и узком экранах
+        run: npm run test:site
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

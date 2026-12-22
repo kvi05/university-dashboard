@@ -40,6 +40,7 @@ const label = (when?: string) => when?.split('-').reverse().join('.');
         </div>
         <h1 data-pagefind-meta="title">{title}</h1>
         <div class="details-meta">
+          {kind === 'groups' && data.status === 'disbanded' && <span>Учебная группа расформирована</span>}
           {showPeriod && <span><Icon name="CalendarRange" size={16}/>{periodName(period)}{!data.period && period && ' · по проведению'}</span>}
           {!!entry.aliases.length && <span>{entry.aliases.join(' · ')}</span>}
           {isMaterial && <span>{entry.hint}</span>}

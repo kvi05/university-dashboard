@@ -89,15 +89,22 @@ export async function readCards(root: string) {
         const path = `${directory}/index.md`;
         if (entries.some(e => e.name === 'index.md')) await read(kind, path);
         else errors.push(`${path}: нет карточки материала`);
+        for (const entry of entries) {
+          if (entry.name === 'index.md' || (entry.name === 'files' && entry.isDirectory())) continue;
+          errors.push(`${directory}/${entry.name}: рядом с index.md допустима только папка files/`);
+        }
         return;
       }
       for (const entry of entries) {
         const path = `${directory}/${entry.name}`;
+        if (entry.isFile() && entry.name === '.gitkeep') continue;
         if (kind === 'materials') {
           if (entry.isDirectory()) await scan(kind, [...parts, entry.name]);
-          else if (entry.isSymbolicLink() || entry.name.endsWith('.md')) errors.push(`${path}: ожидалась папка материала`);
+          else errors.push(`${path}: ожидалась папка материала`);
         } else if (entry.name.endsWith('.md')) {
           await read(kind, path);
+        } else {
+          errors.push(`${path}: ожидается карточка ${kind}/<id>.md без вложенных каталогов`);
         }
       }
     } catch (error) {
@@ -106,6 +113,10 @@ export async function readCards(root: string) {
   }
 
   const entries = await children(root);
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name === '.gitkeep') continue;
+    if (!catalogs.some(kind => kind === entry.name)) errors.push(`${entry.name}: неизвестный путь в корне данных`);
+  }
   for (const kind of catalogs) {
     if (entries.some(e => e.name === kind)) await scan(kind, [kind]);
   }

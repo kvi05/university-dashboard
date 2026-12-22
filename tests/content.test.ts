@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findCards, readCards } from '../scripts/cards.ts';
+import { headingLink, markdown } from '../scripts/markdown.ts';
 import { validateContent } from '../scripts/materials.ts';
 
 async function setup(t: TestContext) {
@@ -125,11 +126,11 @@ test('проверяет локальные ссылки с учётом рег�
     '[пример](../materials/subject-a/general/material-a/index.md#часть)',
     '`[код](нет.md)`',
     '~~~md', '[пример](нет.md)', '~~~',
-    '[сайт](https://example.org/a)', '[якорь](#здесь)',
+    '[сайт](https://example.org/a)', '[якорь](#здесь)', '## Здесь',
   ].join('\n'));
   const text = '---\nid: material-a\ntitle: Работа\ntype: completed-work\nsubject: subject-a\nfiles:\n  - {path: files, kind: directory}\n---\n';
   await put(`${folder}/files/Блок 1/Решение.py`, 'Эти данные не являются программой.');
-  await put(`${folder}/index.md`, text + '[папка](files/Блок%201/) [файл](files/Блок%201/Решение.py)');
+  await put(`${folder}/index.md`, text + '## Часть\n[папка](files/Блок%201/) [файл](files/Блок%201/Решение.py)');
   const result = await validateContent(root);
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.counts, { cards: 2, materials: 1, files: 1 });
@@ -200,4 +201,132 @@ contexts: [{group: group-a, curriculum_revision: rev, placement: second}]`;
   assert.match(await errors(), /неизвестное подразделение/);
   await card('curricula/plan',plan.replace('[Зачёт]','Зачёт'));
   assert.match(await errors(), /assessments: ожидается список/);
+});
+
+test('опечатки в полях YAML, неверные типы и дубли значений не исчезают при чтении', async t => {
+  const { root, card } = await setup(t);
+  await card('programs/p', 'code: 123\ndepartmnt: unit');
+  await card('subjects/a', 'notes: [{id: tip, text: Совет, links: [{url: "https://example.org", title: Сайт, extra: 1}]}]');
+  await card('offerings/o', 'subject: a\nperiod: {academic_year: "2025/2026", temr: spring}');
+  await card('curricula/plan', `revisions:
+  - id: rev
+    placements:
+      - {id: first, subject: a, semester: 1, assesments: [Зачёт]}
+      - {id: second, subject: a, semester: 2, assessments: [Зачёт, Зачёт]}`);
+  const errors = (await validateContent(root)).errors.join('\n');
+  assert.match(errors, /code: ожидается непустая строка/);
+  for (const key of ['departmnt','notes[0].links[0].extra','period.temr','revisions[0].placements[0].assesments']) {
+    assert.ok(errors.includes(key + ': неизвестное поле'), errors);
+  }
+  assert.match(errors, /assessments: повтор значения/);
+});
+
+test('повтор предмета в одной версии и семестре отличается от переноса или необычной формы контроля', async t => {
+  const { root, card } = await setup(t);
+  await card('subjects/a');
+  const plan = `revisions:
+  - id: rev
+    placements:
+      - {id: first, subject: a, semester: 1}
+      - {id: second, subject: a, semester: 2, assessments: [Экзмен]}
+  - id: next
+    placements:
+      - {id: third, subject: a, semester: 1}`;
+  await card('curricula/plan', plan.replace('semester: 2', 'semester: 99'));
+  const odd = await validateContent(root);
+  assert.deepEqual(odd.errors, []);
+  assert.match(odd.warnings.join('\n'), /форму контроля «Экзмен»/);
+  assert.match(odd.warnings.join('\n'), /семестра 99/);
+  await card('curricula/plan', plan.replace('semester: 2', 'semester: 1'));
+  assert.match((await validateContent(root)).errors.join('\n'), /повтор размещения/);
+});
+
+test('циклы подразделений и предшественников запрещены, объединение учебных групп допустимо', async t => {
+  const { root, card } = await setup(t);
+  await card('departments/unit', 'parent: unit');
+  await card('groups/a', 'status: disbanded');
+  await card('groups/b', 'predecessors: [a]');
+  await card('groups/c', 'predecessors: [a, b]');
+  assert.match((await validateContent(root)).errors.join('\n'), /цикл связей: unit → unit/);
+  await card('departments/unit');
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await card('groups/a', 'predecessors: [c]');
+  assert.match((await validateContent(root)).errors.join('\n'), /цикл связей: a → c → a/);
+  await card('groups/a', 'predecessors: [unit]\nstatus: other');
+  const broken = (await validateContent(root)).errors.join('\n');
+  assert.match(broken, /неизвестная учебная группа/);
+  assert.match(broken, /status: ожидается/);
+});
+
+test('неполный год не скрывает конфликт с обоими семестрами, пробел в истории даёт предупреждение', async t => {
+  const { root, card } = await setup(t);
+  await card('subjects/course');
+  await card('curricula/plan', `revisions:
+  - id: rev
+    placements:
+      - {id: p2, subject: course, semester: 2}
+      - {id: p3, subject: course, semester: 3}
+      - {id: p4, subject: course, semester: 4}`);
+  const history = 'curriculum_history: [{academic_year: "2025/2026", revision: rev, autumn: 3, spring: 4}]';
+  const offer = 'subject: course\nperiod: {academic_year: "2025/2026"}\ncontexts: [{group: g, placement: p2}]';
+  await card('groups/g', history);
+  await card('offerings/o', offer);
+  assert.match((await validateContent(root)).errors.join('\n'), /ни одному периоду/);
+  await card('offerings/o', offer.replace('p2','p3'));
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await card('groups/g', history.replace('autumn: 3, ', ''));
+  await card('offerings/o', offer.replace('p2','p3').replace('2026"', '2026", term: autumn'));
+  const partial = await validateContent(root);
+  assert.deepEqual(partial.errors, []);
+  assert.match(partial.warnings.join('\n'), /нет точной привязки/);
+});
+
+test('смена преподавателя в один день разрешена, назначение вне учебного года отклоняется', async t => {
+  const { root, card } = await setup(t);
+  await card('subjects/a');
+  await card('teachers/first');
+  await card('teachers/second');
+  const data = `subject: a
+period: {academic_year: "2025/2026", term: autumn}
+teaching:
+  - {id: before, teacher: first, activity: lecture, valid_until: 2025-11-01}
+  - {id: after, teacher: second, activity: lecture, valid_from: 2025-11-01}`;
+  await card('offerings/o', data);
+  assert.deepEqual((await validateContent(root)).errors, []);
+  for (const broken of [data.replace('2025-11-01','2010-01-01'), data.replace('valid_from: 2025','valid_from: 2027')]) {
+    await card('offerings/o', broken);
+    assert.match((await validateContent(root)).errors.join('\n'), /вне учебного года/);
+  }
+});
+
+test('якоря заголовков, ссылки по меткам и ссылки из заметок проверяются по Markdown', async t => {
+  const { root, card } = await setup(t);
+  const body = '## Как **сдать**\n\n## Как сдать\n\n[выше](#как-сдать)';
+  const rendered = markdown(body);
+  assert.equal(headingLink('a.md'), '');
+  for (const link of ['#как-сдать', 'a.md#как-сдать-1', 'a.md#' + encodeURIComponent('как-сдать')]) {
+    const id = decodeURIComponent(headingLink(link).slice(1));
+    assert.ok(rendered.html.includes(`id="${id}"`), link);
+  }
+  await card('subjects/a', '', body);
+  await card('subjects/b', '', '[читать][раздел]\n\n[раздел]: a.md#как-сдать-1');
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await card('subjects/b', 'notes: [{id: n, text: "[пример](a.md#нет)"}]', '[читать][раздел]\n\n[раздел]: a.md#как-сдать-2');
+  const errors = (await validateContent(root)).errors.join('\n');
+  assert.match(errors, /якорь не найден: a.md#как-сдать-2/);
+  assert.match(errors, /notes\[0\].text: якорь не найден: a.md#нет/);
+});
+
+test('карточки в нераспознаваемых путях и посторонние файлы обнаруживаются', async t => {
+  const { root, card, put } = await setup(t);
+  await card('subjects/a');
+  await put('subjects/.gitkeep', '');
+  assert.deepEqual((await validateContent(root)).errors, []);
+  await card('subjects/extra/b');
+  await card('subjets/c');
+  await put('groups/other.txt', 'Пример');
+  const errors = (await validateContent(root)).errors.join('\n');
+  assert.match(errors, /subjects\/extra: ожидается карточка/);
+  assert.match(errors, /subjets: неизвестный путь/);
+  assert.match(errors, /groups\/other.txt/);
 });

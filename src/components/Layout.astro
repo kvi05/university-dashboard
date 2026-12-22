@@ -4,7 +4,7 @@ import '@fontsource-variable/inter';
 import '../styles/site.css';
 import Icon from './Icon.astro';
 import { base, db, repo } from '../lib/data.ts';
-import { periodName, periodOrder, unique } from '../lib/catalog.ts';
+import { groupOption, periodName, periodOrder, unique } from '../lib/catalog.ts';
 
 interface Props { title?: string; section?: 'catalog' | 'about'; }
 const { title, section = 'catalog' } = Astro.props;
@@ -56,7 +56,7 @@ const heading = title ? `${title} · База знаний УлГТУ` : 'Баз
         <label>Учебная группа
           <select name="group" id="choose-group" required>
             <option value="" disabled selected>Выберите группу</option>
-            {groups.map(g => <option value={g.id} data-periods={JSON.stringify(periods(g.id))} data-history={JSON.stringify(g.data.curriculum_history || [])}>{[g.title, ...g.aliases].join(' / ')}</option>)}
+            {groups.map(g => <option value={g.id} data-periods={JSON.stringify(periods(g.id))} data-history={JSON.stringify(g.data.curriculum_history || [])}>{groupOption(g)}</option>)}
           </select>
         </label>
         <label>Период
