@@ -7,6 +7,8 @@ period:
   term: autumn
 contexts:
   - group: group-ivtiibd-22-2025
+    curriculum_revision: planrev-ivt-ai-2024-r1
+    placement: placement-ivt-ai-2024-s3-aisd
 teaching:
   - id: assignment-aisd-gorshkov
     teacher: teacher-gorshkov-daniil-aleksandrovich
@@ -31,7 +33,7 @@ notes:
 
 **Группа** — [ИВТИИбд-22](../groups/group-ivtiibd-22-2025.md) · [09.03.01 Информатика и вычислительная техника](../programs/program-ivt.md)
 
-**Период** — 2025/2026 учебный год, первый семестр второго курса.
+**Период** — 2025/2026 учебный год, 3-й семестр (второй курс). По [учебному плану](../curricula/curriculum-ivt-ai-2024.md) в этом семестре предусмотрен экзамен.
 
 > Ниже описан личный опыт студента этой группы.
 
@@ -63,7 +65,7 @@ notes:
 
 ## Что пока неизвестно
 
-Пока неясно, получал ли студент за защиту блоков зачёт или только допуск к зачёту либо экзамену.
+Не удалось уточнить, как защита блоков влияла на допуск к экзамену и итоговую оценку.
 
 ## Материалы
 

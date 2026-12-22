@@ -1,0 +1,77 @@
+---
+import { type Entry, type Revision, type PlanYear, rows, unique } from '../lib/catalog.ts';
+import { db, url, base } from '../lib/data.ts';
+import Icon from './Icon.astro';
+const { item } = Astro.props as { item: Entry };
+const revisions = rows<Revision>(item.data, 'revisions');
+const history = rows<PlanYear>(item.data, 'curriculum_history');
+const anchor = (revision: string, n: number) => `${revision}-s${n}`;
+const semesters = (r: Revision) => unique((r.placements || []).map(p => p.semester)).sort((a,b) => a-b);
+---
+{revisions.map((revision, i) => <section class="syllabus">
+  <h2>{revisions.length > 1 ? 'Версия плана ' + (i+1) : 'Предметы по семестрам'}</h2>
+  <nav class="terms" id={'terms-'+revision.id} aria-label="Перейти к семестру">
+    {semesters(revision).map(n => <a href={'#'+anchor(revision.id,n)} aria-label={n+'-й семестр'}>{n}</a>)}
+  </nav>
+  {semesters(revision).map(n => <section class="term" id={anchor(revision.id,n)}>
+    <header>
+      <h3>{n}-й семестр</h3>
+      <a href={'#terms-'+revision.id} aria-label="К выбору семестра">Все семестры ↑</a>
+    </header>
+    {revision.placements?.filter(p => p.semester === n).map(p => <div class="discipline">
+      <div>
+        <a href={url(p.subject)}>{db.title(p.subject)}</a>
+        {p.department && <a class="unit" href={url(p.department)}>{db.title(p.department)}</a>}
+      </div>
+      <div class="assessments">{p.assessments?.map(a => <span class:list={{ exam: a === 'Экзамен' }}>{a}</span>)}</div>
+    </div>)}
+  </section>)}
+</section>)}
+{!!item.placements.length && <section class="syllabus">
+  <h2>В учебном плане</h2>
+  {item.placements.map(p => <div class="discipline">
+    <div>
+      <a href={url(p.plan)+'#'+anchor(p.revision,p.semester)}>{p.semester}-й семестр · {db.title(p.plan)}</a>
+      {p.department && <a class="unit" href={url(p.department)}>{db.title(p.department)}</a>}
+    </div>
+    <div class="assessments">{p.assessments?.map(a => <span class:list={{ exam: a === 'Экзамен' }}>{a}</span>)}</div>
+  </div>)}
+</section>}
+{!!history.length && <section class="syllabus">
+  <h2>Учебная группа по годам</h2>
+  {history.map(year => <div class="discipline">
+    <div>{year.academic_year}<span class="unit">{year.name || 'Номер не указан'}</span></div>
+    <div class="term-links">{(['autumn','spring'] as const).map(term => year[term] &&
+      <a href={base+'?'+new URLSearchParams({kind:'subjects',group:item.id,period:year.academic_year+'-'+term})+'#catalog'}>
+        {year[term]}-й семестр <Icon name="ArrowRight" size={15}/>
+      </a>)}</div>
+  </div>)}
+</section>}
+<style>
+  .syllabus { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 24px }
+  .syllabus h2 { margin-bottom: 12px; font-size: 1.35rem }
+  .terms { display: grid; grid-template-columns: repeat(auto-fit,minmax(45px,1fr)); gap: 8px; margin: 18px 0 }
+  .terms a { padding: 10px 0; text-align: center; background: #ebf2ff; border: 1px solid #d6e4ff; color: #1c52c3; border-radius: 12px; font-weight: 620 }
+  .terms a:hover { color: white; background: var(--blue) }
+  .term { margin-top: 26px }
+  .term header { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #f0f5fc; border-radius: 12px; padding: 14px 16px }
+  .term:target header { background: #e3edff }
+  .term header a { font-size: .81rem; color: #315998 }
+  .term h3 { font-size: 1.1rem }
+  .discipline { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 4px; line-height: 1.46; font-size: .96rem }
+  .discipline + .discipline { border-top: 1px solid #e8edf5 }
+  .discipline a { color: #1c50b9; font-weight: 565 }
+  .discipline .unit { display: block; color: #596a83; font-weight: 420; margin-top: 4px; font-size: .83rem }
+  .discipline a:hover, .term header a:hover { text-decoration: underline }
+  .assessments, .term-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 44% }
+  .assessments span { padding: 4px 10px; font-weight: 525; color: #18665b; background: #e7f7f3; font-size: .81rem; border-radius: 8px }
+  .assessments .exam { color: #814612; background: #fff1d9 }
+  .term-links a { display: inline-flex; gap: 5px; align-items: center; font-size: .9rem; padding: 4px }
+  @media(max-width: 600px) {
+    .terms { grid-template-columns: repeat(4,1fr) }
+    .discipline { flex-direction: column; align-items: flex-start; gap: 9px }
+    .term header { padding: 12px 10px }
+    .term h3 { font-size: 1rem }
+    .assessments,.term-links { max-width: 100%; justify-content: flex-start }
+  }
+</style>

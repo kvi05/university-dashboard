@@ -11,13 +11,32 @@ export type Category = keyof typeof types;
 export type RecordCard = Omit<Card, 'kind'> & { kind: Category; parent?: string };
 export type Scope = {
   department?: string; program?: string; group?: string; teacher?: string;
-  period?: string; semester?: string;
+  period?: string; semester?: string; placement?: string;
 };
 export type Filters = Scope & { tag?: string; type?: string; coverage?: string };
 export interface Link { url: string; title: string }
 export interface Assignment { teacher: string; groups?: string[]; activity?: string; valid_from?: string; valid_until?: string }
-export interface Place { id: string; subject: string; semester: number }
+export interface Place {
+  id: string; subject: string; semester: number;
+  department?: string; assessments?: string[];
+}
 export interface Revision { id: string; placements?: Place[] }
+export interface PlanYear {
+  academic_year: string; name?: string; revision: string; autumn?: number; spring?: number;
+}
+export type PlannedSubject = Place & { plan: string; revision: string };
+export function groupLabel(group: RecordCard, period = '') {
+  const history = rows<PlanYear>(group.data,'curriculum_history');
+  if (!period || !history.length) return group.title;
+  return yearName(history, period) || 'Учебная группа · номер не указан';
+}
+export function yearName(history: PlanYear[], period: string) {
+  const [year, term] = period.split('-');
+  return history.find(y => year === y.academic_year && (term === 'autumn' ? y.autumn : term === 'spring' ? y.spring : true))?.name;
+}
+export function periodOrder(key: string) {
+  return key.endsWith('-spring') ? Number(key.slice(0,4)) * 2 + 1 : Number(key.slice(0,4)) * 2;
+}
 interface Context { group: string; curriculum_revision?: string; placement?: string }
 export function rows<T>(data: Fields, key: string): T[] {
   return Array.isArray(data[key]) ? data[key] as T[] : [];
@@ -50,6 +69,7 @@ export function activityName(key?: string) {
 
 export interface Entry extends RecordCard {
   scopes: Scope[];
+  placements: PlannedSubject[];
   files: string[];
   links: Link[];
   tags: string[];
@@ -76,7 +96,7 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
   const index = new Map<string, Entry>();
   for (const source of sources) {
     const { data, id } = source;
-    index.set(id, { ...source, scopes: [], files: materials.get(id)?.files ?? [],
+    index.set(id, { ...source, scopes: [], placements: [], files: materials.get(id)?.files ?? [],
       tags: rows<string>(data, 'tags'), links: rows<Link>(data, 'links'), period: periodKey(data.period),
       related: [], contextual: [], meta: [], hint: '', coverage: '' });
   }
@@ -105,7 +125,19 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
 
   // В одной строке храним одну комбинацию группы, периода, семестра и преподавателя.
   // Совпадения из разных лет и групп не должны складываться в один результат.
-  const places = new Map<string, Place>();
+  const places = new Map<string, PlannedSubject>();
+  const planTerms = new Map<string, { group: Entry; period: string }[]>();
+  for (const group of select('groups')) {
+    for (const year of rows<PlanYear>(group.data, 'curriculum_history')) {
+      for (const term of ['autumn', 'spring'] as const) {
+        if (!year[term]) continue;
+        const key = `${year.revision}/${year[term]}`;
+        const terms = planTerms.get(key) ?? [];
+        terms.push({ group, period: periodKey({ academic_year: year.academic_year, term }) });
+        planTerms.set(key, terms);
+      }
+    }
+  }
   for (const e of all) {
     for (const tag of e.tags) connect(e, tag);
     switch (e.kind) {
@@ -124,15 +156,32 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
         break;
       case 'curricula': {
         connect(e, e.data.program);
+        connect(e, e.data.department);
         const program = programScope(str(e.data.program));
         e.scopes.push(program);
         for (const rev of rows<Revision>(e.data, 'revisions')) {
           for (const place of rev.placements ?? []) {
-            places.set(place.id, place);
+            const placement = { ...place, plan: e.id, revision: rev.id };
+            const subject = get(place.subject)!;
+            places.set(place.id, placement);
+            subject.placements.push(placement);
             connect(e, place.subject);
-            const scope = { ...program, semester: String(place.semester) };
+            connect(subject, place.department);
+            connect(subject, e.data.program);
+            const scope = { ...program, semester: String(place.semester), placement: place.id };
             e.scopes.push(scope);
-            get(place.subject)?.scopes.push(scope);
+            subject.scopes.push(scope);
+            if (place.department) subject.scopes.push({ ...scope, department: place.department });
+            for (const { group, period } of planTerms.get(`${rev.id}/${place.semester}`) ?? []) {
+              const planned = { ...scope, group: group.id, period };
+              subject.scopes.push(planned);
+              if (place.department) subject.scopes.push({ ...planned, department: place.department });
+              if (!e.scopes.some(s => s.group === group.id && s.period === period)) {
+                e.scopes.push(planned);
+                group.scopes.push(planned);
+                connect(group, e.id);
+              }
+            }
           }
         }
         break;
@@ -150,7 +199,11 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
     }
     const addScope = (group: string, placement?: string) => {
       const place = places.get(placement || '');
-      const base = { ...groupScope(group), period: e.period, semester: place && String(place.semester) };
+      if (place) {
+        connect(e, place.plan);
+        if (!e.placements.includes(place)) e.placements.push(place);
+      }
+      const base = { ...groupScope(group), period: e.period, semester: place && String(place.semester), placement };
       if (group) {
         connect(e, group);
         connect(subject, group);
@@ -163,6 +216,12 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
         e.scopes.push(scope);
         subject.scopes.push(scope);
         get(teacher)?.scopes.push(scope);
+        if (place?.department) {
+          const unit = { ...scope, department: place.department };
+          e.scopes.push(unit);
+          subject.scopes.push(unit);
+          get(teacher)?.scopes.push(unit);
+        }
       }
     };
     if (contexts.length) for (const c of contexts) addScope(c.group, c.placement);
@@ -206,7 +265,11 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
     e.hint = e.aliases[0] || '';
     if (e.kind === 'subjects') {
       e.meta = unique(e.scopes.map(s => short(s.program)));
+      const terms = unique(e.placements.map(p => p.semester)).sort((a,b) => a - b);
+      if (terms.length) e.meta.push(terms.length === 1 ? `${terms[0]}-й семестр` : `Семестры ${terms.join(', ')}`);
       e.meta.push(...related(e,'teachers').slice(0, 2).map(t => short(t.id)));
+    } else if (e.kind === 'curricula') {
+      e.meta = [str(e.data.mode), short(e.data.program)];
     } else if (e.kind === 'teachers') {
       e.meta = related(e, 'subjects').map(s => s.title);
     } else if (e.kind === 'materials') {
@@ -224,6 +287,10 @@ export function makeCatalog(cards: Card[], materials: Map<string, { files: strin
     e.meta = e.meta.filter(Boolean);
   }
   const order = Object.keys(types);
-  all.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.title.localeCompare(b.title, 'ru'));
+  // В начале общего каталога показываем вход в план и записи с реальными материалами.
+  const priority = new Map(all.map(e => [e.id, e.kind === 'curricula' ? -3 :
+    e.kind === 'subjects' && related(e, 'materials').length ? -2 :
+    e.kind === 'materials' ? -1 : order.indexOf(e.kind)]));
+  all.sort((a, b) => priority.get(a.id)! - priority.get(b.id)! || a.title.localeCompare(b.title, 'ru'));
   return { all, index, select, related, get, title, short };
 }

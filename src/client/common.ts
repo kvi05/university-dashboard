@@ -1,4 +1,5 @@
 import { base, get, put, saved } from './storage.ts';
+import { periodName, yearName, type PlanYear } from '../lib/catalog.ts';
 
 const menu = document.getElementById('menu')!;
 const nav = document.getElementById('nav')!;
@@ -55,8 +56,13 @@ const period = document.querySelector<HTMLSelectElement>('#choose-period')!;
 const remember = document.querySelector<HTMLInputElement>('#remember')!;
 function periodsForGroup() {
   const keys: string[] = JSON.parse(group.selectedOptions[0]?.dataset.periods || '[]');
+  const history: PlanYear[] = JSON.parse(group.selectedOptions[0]?.dataset.history || '[]');
   for (const option of period.options) {
     option.hidden = option.disabled = Boolean(option.value && !keys.includes(option.value));
+    if (!option.value) continue;
+    const term = option.value.endsWith('-spring') ? 'spring' : 'autumn';
+    const semester = history.find(y => option.value.startsWith(y.academic_year) && y[term])?.[term];
+    option.textContent = [periodName(option.value), semester && semester+'-й семестр', yearName(history,option.value)].filter(Boolean).join(' · ');
   }
   if (!keys.includes(period.value)) period.value = '';
   period.disabled = !keys.length;
@@ -65,7 +71,9 @@ function restore() {
   const current = new URLSearchParams(location.search);
   const [id, when] = get('group').split('|');
   const label = document.getElementById('group-label')!;
-  label.textContent = Array.from(group.options).find(o => o.value && o.value === id)?.textContent || 'Моя группа';
+  const selected = Array.from(group.options).find(o => o.value && o.value === id);
+  const history: PlanYear[] = JSON.parse(selected?.dataset.history || '[]');
+  label.textContent = yearName(history, when || '') || selected?.textContent?.split(' / ')[0] || 'Моя группа';
   group.value = current.get('group') || id || '';
   if (group.selectedIndex < 0) group.value = '';
   period.value = current.get('period') || when || '';
