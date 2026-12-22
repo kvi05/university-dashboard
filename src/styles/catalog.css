@@ -17,7 +17,9 @@
 .examples button:hover { border-color: #95b5ee; background: white; color: var(--blue) }
 .catalog { padding: 35px 0 70px }
 .catalog-title, .tools, .switch, .tabs, .tab, .current, .entry-top, .entry-bottom { display: flex; align-items: center }
-.catalog-title { gap: 13px; margin-bottom: 10px }
+.catalog-title { gap: 13px; margin-bottom: 10px; flex-wrap: wrap }
+#show-all { padding: 8px 0 }
+#show-more { display: flex; margin: 24px auto 0; min-width: 190px; color: var(--blue) }
 .catalog-title h2 { font-size: 1.93rem; letter-spacing: -.04em }
 .count { display: inline-flex; align-items: center; justify-content: center; min-width: 29px; height: 28px; padding: 0 9px; font-size: .95rem; font-weight: 600; background: #e8eef8; color: #506689; border-radius: 30px }
 .tools { margin-left: auto; gap: 14px }
@@ -37,11 +39,24 @@
 .popover button:hover, .popover .active { background: #eef4ff; color: var(--blue) }
 .filter-form { padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: white; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 16px 21px; margin-bottom: 20px }
 .filter-form .modal-actions { grid-column: 1 / -1; margin-top: 4px }
+.filter-field { position: relative; min-width: 0 }
+.filter-input { position: relative; margin-top: 8px }
+.filter-input input { width: 100%; padding: 11px 36px 11px 11px; border-radius: 9px; border: 1px solid #d5deeb; font-size: .94rem; text-overflow: ellipsis }
+.filter-input input:focus { outline: none; border-color: #83aaff; box-shadow: 0 0 0 3px #387aff2b }
+.filter-input svg { position: absolute; right: 12px; top: calc(50% - 8px); color: var(--muted); pointer-events: none }
+.filter-input input[aria-expanded=true] + svg { transform: rotate(180deg) }
+.filter-options { position: absolute; z-index: 4; inset: calc(100% + 6px) 0 auto; padding: 5px; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 24px #172e511c; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere }
+.filter-options.above { top: auto; bottom: calc(100% + 6px) }
+.filter-options [role=listbox] { position: relative; max-height: min(260px, 36dvh); overflow-y: auto; overscroll-behavior: contain }
+.filter-options [role=option], .filter-options p { padding: 10px; border-radius: 7px; color: var(--muted) }
+.filter-options [role=option] { cursor: pointer; color: var(--ink) }
+.filter-options [aria-selected=true] { color: var(--blue); font-weight: 620 }
+.filter-options .highlight, .filter-options [role=option]:hover { background: #eaf1ff }
 .current { gap: 8px; flex-wrap: wrap; margin: -4px 0 18px }
 .current button { background: #e4edff; color: #2052c0; padding: 7px 12px; font-size: .86rem; border-radius: 9px }
 .current button:hover { background: #d7e5ff }
 .search-note { font-size: .91rem; line-height: 1.5; color: var(--muted); margin: 0 0 20px }
-.entries { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px }
+.entries { --columns: 3; display: grid; grid-template-columns: repeat(var(--columns),minmax(0,1fr)); gap: 20px }
 [data-kind] { --accent: #265fe5; --tint: #e9f1ff }
 [data-kind=teachers], [data-kind=programs] { --accent: #8153cf; --tint: #f1ebff }
 [data-kind=materials], [data-kind=departments] { --accent: #df801b; --tint: #fff3df }
@@ -66,7 +81,7 @@
 .entry p { margin-top: 9px; color: var(--muted); line-height: 1.5; font-size: .92rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .entry-bottom { border-top: 1px solid #e8edf5; justify-content: space-between; min-height: 54px; gap: 8px; color: #60738e; font-size: .87rem; line-height: 1.4 }
 .entry-bottom svg { color: var(--blue) }
-.as-list { grid-template-columns: 1fr; gap: 12px }
+.as-list { --columns: 1; gap: 12px }
 .as-list .entry { display: grid; grid-template-columns: 215px 1fr minmax(180px, 24%); padding: 20px 70px 20px 22px; align-items: center; gap: 12px }
 .as-list .entry-main, .as-list .save { margin: 0 }
 .as-list .entry h3 { font-size: 1.1rem }
@@ -78,7 +93,7 @@
 .empty > svg { margin: 0 auto 15px }
 .empty h3 { color: var(--ink) }
 .empty p { margin: 10px 0 20px; line-height: 1.6 }
-.entries[aria-busy=true] + .empty { visibility: hidden }
+.entries[aria-busy=true] ~ .empty { visibility: hidden }
 
 @media (min-width: 1650px) {
   .hero-art { right: calc(50% - 830px); mask-image: linear-gradient(to right,transparent,#000 25%,#000 85%,transparent) }
@@ -100,7 +115,7 @@
   .search { height: 55px; border-radius: 13px; gap: 7px; padding: 6px 6px 6px 13px; width: 57% }
   .search .btn.primary { border-radius: 9px; padding: 0 18px; font-size: .94rem }
   .search input { font-size: .96rem }
-  .entries:not(.as-list) { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .entries:not(.as-list) { --columns: 2 }
   .catalog { padding-top: 24px }
   .popover { left: auto; right: 0 }
   .examples { gap: 5px; font-size: .78rem }
@@ -131,7 +146,9 @@
   .as-list .tile { height: 32px; width: 32px; border-radius: 9px }
   .as-list .tile svg { width: 19px }
   .as-list .save { top: 11px; right: 10px }
-  .entries:not(.as-list) { grid-template-columns: 1fr }
+  .entries:not(.as-list) { --columns: 1 }
+  #show-all { font-size: .83rem }
+  .filter-input input { font-size: 1rem }
   .entry-main { margin: 14px 0 }
   .entry .tile { width: 43px; height: 43px; border-radius: 12px }
   .entry h3 { font-size: 1.18rem }
@@ -140,6 +157,7 @@
   .as-list .entry p { display: none }
 }
 @media(max-width: 520px) {
+  #show-all { order: 1; width: 100%; justify-content: flex-start; padding: 4px 0 }
   .hero-art { right: -7%; width: 85%; top: 9px; height: 157px; mask-image: linear-gradient(to right,transparent 26%,#000 56%) }
   .hero .hero-inner { min-height: 290px }
   .hero h1 { width: 220px }

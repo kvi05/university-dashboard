@@ -1,5 +1,6 @@
 import { matchesScope, unique, type Scope } from '../lib/catalog.ts';
 import { base, get, put, saved } from './storage.ts';
+import { enableFilterSearch, normalize } from './filter-search.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const query = byId<HTMLInputElement>('query');
@@ -9,6 +10,12 @@ const form = byId<HTMLFormElement>('criteria');
 const selects = Array.from(form.querySelectorAll('select'));
 const chips = byId('active');
 const list = byId('entries');
+const showAll = byId('show-all');
+const showMore = byId('show-more');
+const pageRows = 10;
+let visibleRows = pageRows;
+const columnCount = () => Number(getComputedStyle(list).getPropertyValue('--columns')) || 1;
+let columns: number;
 const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tab]'));
 const more = byId('more');
 const popover = byId('extra-menu');
@@ -16,7 +23,6 @@ const params = new URLSearchParams(location.search);
 const favorites = params.get('saved') === '1';
 const initial = params.get('kind') || '';
 let kind = tabs.some(t => t.dataset.tab === initial) ? initial : '';
-const normalize = (s: string) => s.toLowerCase().replaceAll('ё', 'е').trim();
 const cards = Array.from(list.querySelectorAll<HTMLElement>('.entry')).map(el => ({
   el, id: el.dataset.id!, kind: el.dataset.kind!, text: normalize(el.dataset.search || ''),
   names: (JSON.parse(el.dataset.names!) as string[]).map(normalize),
@@ -34,23 +40,39 @@ for (const select of selects) {
   const value = params.get(select.name) || '';
   if ([...select.options].some(o => o.value === value)) select.value = value;
 }
+const syncFilters = selects.map(enableFilterSearch);
 function toggleFilters(open: boolean) {
   form.hidden = !open;
   byId('filters').setAttribute('aria-expanded', String(open));
 }
 byId('filters').onclick = () => toggleFilters(form.hidden);
 form.onsubmit = e => { e.preventDefault(); toggleFilters(false); };
-form.onchange = () => update();
+form.onchange = e => { if (e.target instanceof HTMLSelectElement) update(); };
 form.onreset = () => { window.setTimeout(update, 0); };
 
 function setView(mode: string) {
   list.classList.toggle('as-list', mode === 'list');
   document.querySelectorAll<HTMLElement>('[data-view]').forEach(button => {
     button.setAttribute('aria-pressed', String(mode === button.dataset.view));
-    button.onclick = () => { put('view', button.dataset.view!); setView(button.dataset.view!); };
+    button.onclick = () => { put('view', button.dataset.view!); setView(button.dataset.view!); render(); };
   });
+  columns = columnCount();
 }
 setView(get('view') === 'list' ? 'list' : 'grid');
+new ResizeObserver(() => {
+  const next = columnCount();
+  if (next !== columns) { columns = next; render(); }
+}).observe(list);
+showAll.onclick = () => {
+  visibleRows = showMore.hidden ? pageRows : Infinity;
+  render();
+};
+showMore.onclick = () => {
+  const firstNew = visibleRows * columns;
+  visibleRows += pageRows;
+  render();
+  list.children[firstNew]?.querySelector('a')?.focus({ preventScroll: true });
+};
 function openExtra(open: boolean) {
   if (!more) return;
   more.setAttribute('aria-expanded', String(open));
@@ -98,6 +120,7 @@ function render() {
     if (!['tag','type','coverage'].includes(field)) scope[field] = value;
   }
   let count = 0;
+  const limit = visibleRows * columns;
   const terms = lastQuery.split(/\s+/);
   const rank = (card: typeof cards[number]) => {
     if (!lastQuery) return 0;
@@ -108,12 +131,13 @@ function render() {
   const sorted = [...cards].sort((a,b) => rank(a) - rank(b));
   for (const card of sorted) {
     const { tag, type, coverage, scopes } = card.filters;
-    card.el.hidden = Boolean(
+    const excluded = Boolean(
       (kind && kind !== card.kind) || (favorites && !ids.has(card.id)) ||
       (filters.tag && !tag.includes(filters.tag)) || (filters.type && type !== filters.type) ||
       (filters.coverage && coverage !== filters.coverage) || !matchesScope(scopes, scope) ||
       (lastQuery && !bodyHits.has(card.id) && !terms.every(word => card.text.includes(word)))
     );
+    card.el.hidden = excluded || count >= limit;
     if (!card.el.hidden) {
       const description = card.el.querySelector('p')!;
       description.textContent = rank(card) === 3 && bodyHits.get(card.id) || card.description;
@@ -132,10 +156,13 @@ function render() {
         }
       }
       if (list.children[count] !== card.el) list.insertBefore(card.el, list.children[count] || null);
-      count++;
     }
+    if (!excluded) count++;
   }
   byId('total').textContent = String(count);
+  showAll.hidden = count <= pageRows * columns;
+  showMore.hidden = count <= limit;
+  showAll.textContent = showMore.hidden ? 'Свернуть' : 'Показать все';
   const empty = byId('empty');
   empty.hidden = count > 0;
   const blank = favorites && !ids.size;
@@ -143,6 +170,8 @@ function render() {
   empty.querySelector('p')!.textContent = blank ? 'Нажмите на закладку в карточке, чтобы сохранить её на этом устройстве.' : 'Измените запрос или уберите часть фильтров.';
 }
 function update() {
+  visibleRows = pageRows;
+  for (const sync of syncFilters) sync();
   const next = new URLSearchParams();
   if (favorites) next.set('saved', '1');
   if (kind) next.set('kind', kind);
