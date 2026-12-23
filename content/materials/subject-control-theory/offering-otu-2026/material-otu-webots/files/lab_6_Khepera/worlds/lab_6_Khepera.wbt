@@ -1,0 +1,65 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/k-team/khepera4/protos/Khepera4.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/appearances/protos/Parquetry.proto"
+
+WorldInfo {
+}
+Viewpoint {
+  orientation -0.02733625862348495 0.9977155500680254 0.06177710026318547 0.8349933122837262
+  position -1.4653011292086575 -0.038453846678582204 1.7227307048737934
+}
+Transform {
+  translation -0.1 0 0
+  rotation 0 0 0 -0.5
+  children [
+    Shape {
+      geometry Box {
+        size 0.5 0.04 0.001
+      }
+    }
+  ]
+}
+Transform {
+  translation -0.1 -0.24 0
+  rotation 0 0 0 0.5
+  children [
+    Shape {
+      geometry Box {
+        size 0.5 0.04 0.001
+      }
+    }
+  ]
+}
+Transform {
+  translation -0.1 -0.12 0
+  rotation 0 0 0 1.6
+  children [
+    Shape {
+      geometry Box {
+        size 0.24 0.04 0.001
+      }
+    }
+  ]
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+Khepera4 {
+  translation -0.38 -0.38 -0.000160004
+  rotation -2.722488616951259e-05 0.00012094752395813744 0.9999999923152509 0.006314983988335367
+  controller "lab_6_Khepera"
+}
+RectangleArena {
+  translation 0.42 -0.79 0
+  floorSize 2 2
+  floorTileSize 12 12
+  floorAppearance Parquetry {
+    type "chequered"
+    colorOverride 0 0 0
+  }
+}

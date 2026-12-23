@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">График функции</string>
+    <string name="title">ЛР 3 · Графика в Android</string>
+    <string name="formula">y = x³ / 2</string>
+    <string name="min_x">Минимальный X</string>
+    <string name="max_x">Максимальный X</string>
+    <string name="draw">Построить график</string>
+    <string name="axis_x">X</string>
+    <string name="axis_y">Y</string>
+    <string name="graph_description">График функции y = x³ / 2 с осями координат и делениями</string>
+    <string name="range_summary">X: от %1$s до %2$s\nY: от %3$s до %4$s</string>
+    <string name="axes_at_edge">Ноль вне диапазона: оси показаны у края поля. Деления соответствуют значениям графика.</string>
+    <string name="invalid_range">Введите два конечных числа: минимальный X должен быть меньше максимального. Диапазон должен позволять вычислить и различить значения функции.</string>
+</resources>

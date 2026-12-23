@@ -1,5 +1,6 @@
 import { fields, id, list, message, nonempty, type Card, type Fields, type Kind } from './cards.ts';
 import { checkSchema } from './schema.ts';
+import { materialTypes } from './material-types.ts';
 
 type Report = (issue: string) => void;
 const assessments = new Set([
@@ -258,7 +259,7 @@ export function checkRelations(cards: Card[], errors: string[], warnings: string
       }
       if (kind === 'materials') {
         const type = nonempty(data.type, 'type');
-        if (!['completed-work','reference','guide','notes','manual','assignment'].includes(type)) {
+        if (!materialTypes.has(type)) {
           warn(`type: проверьте тип материала «${type}»`);
         }
         if (data.author !== undefined) nonempty(data.author, 'author');

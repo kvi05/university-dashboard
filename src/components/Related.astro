@@ -6,7 +6,8 @@ const { item } = Astro.props as { item: Entry };
 const sections = [false,true].flatMap(context => {
   const links = (context ? item.contextual : item.related).map(k => db.get(k)!);
   return [...new Set(links.map(e => e.kind))]
-    .filter(k => k !== 'notes' && k !== 'tags' && !(item.kind === 'curricula' && k === 'subjects'))
+    .filter(k => k !== 'notes' && k !== 'tags' && !(item.kind === 'curricula' && k === 'subjects')
+      && !(item.kind === 'subjects' && k === 'materials' && !context))
     .map(kind => ({
       kind, context,
       title: kind === 'materials' && item.kind === 'teachers' && !context ? 'Работы у преподавателя' : types[kind][1],

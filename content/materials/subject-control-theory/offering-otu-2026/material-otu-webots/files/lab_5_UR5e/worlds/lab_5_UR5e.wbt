@@ -1,0 +1,50 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/factory/containers/protos/WoodenBox.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/universal_robots/protos/UR5e.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/fp_robotics/p-rob3/protos/P-Grip.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/tables/protos/Table.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/drinks/protos/Can.proto"
+
+WorldInfo {
+  basicTimeStep 64
+}
+Viewpoint {
+  orientation 0.1716132163780474 0.07039254639948116 -0.9826463216110761 2.375287581688814
+  position 1.4511754685788079 1.2931494505632533 1.0479458875322116
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  rotation 1 0 0 0
+  floorSize 3 3
+  floorTileSize 1 1
+  wallHeight 0.01
+}
+Table {
+  translation -0.0580901 -0.71348 0
+  size 0.3 0.3 0.2
+  feetSize 0.02 0.02
+}
+Can {
+  translation -0.0603414 -0.713519 0.26
+}
+WoodenBox {
+  translation -0.8 -0.5 0.1
+  size 0.2 0.2 0.3
+}
+UR5e {
+  hidden rotation_6 0.05956736918606183 -0.9982242875460772 1.6774322359221275e-05 6.825122239056065e-06
+  translation -0.809919 -0.502607 0.25
+  rotation 1 0 0 4.07987e-06
+  controller "lab_5_UR5e"
+  toolSlot [
+    DEF GRIPPER P-Grip {
+    }
+  ]
+}

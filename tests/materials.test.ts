@@ -41,6 +41,18 @@ test('принимает две авторские работы, общий ма
   assert.deepEqual(materials.get('material-db-reference')?.files, []);
 });
 
+test('задания и лекции распознаются по типу, опечатка вызывает предупреждение', async t => {
+  const root = await copyFixture(t);
+  for (const [dir, type] of [[authorA, 'lecture'], [authorB, 'assignment']]) {
+    await editCard(root, dir, text => text.replace(/^type: .+$/m, 'type: ' + type));
+  }
+  const valid = await validateContent(root);
+  assert.deepEqual(valid.errors, []);
+  assert.doesNotMatch(valid.warnings.join('\n'), /тип материала/);
+  await editCard(root, authorA, text => text.replace('type: lecture', 'type: lectuer'));
+  assert.match((await validateContent(root)).warnings.join('\n'), /тип материала «lectuer»/);
+});
+
 test('позволяет уточнить проведение и переместить папку, сохранив ID и вложения', async t => {
   const root = await copyFixture(t);
   const newPath = join(scope, 'material-unknown');

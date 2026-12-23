@@ -2,7 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Card, Fields, Kind } from '../scripts/cards.ts';
 import { groupLabel, groupOption, makeCatalog, matchesScope, periodName } from '../src/lib/catalog.ts';
-import { fileKey } from '../src/lib/downloads.ts';
+import { download, fileKey, folderArchiveKey, folderTree } from '../src/lib/downloads.ts';
+
+test('дерево хранит файлы на их уровне и предлагает ZIP только для самостоятельного комплекта', () => {
+  const files = ['files/lab10/a.c', 'files/lab2/app/src/a.c', 'files/lab2/app/src/b.c', 'files/README.md'];
+  const root = folderTree(files);
+  assert.deepEqual([...root.children.keys()], ['lab2', 'lab10']);
+  assert.deepEqual(root.files, ['files/README.md']);
+  const lab = root.children.get('lab2')!;
+  assert.equal(lab.count, 2);
+  assert.deepEqual(lab.files, []);
+  const src = lab.children.get('app')!.children.get('src')!;
+  assert.deepEqual(src.files, files.slice(1, 3));
+  assert.equal(folderArchiveKey('m', lab, root.count), 'm/folders/lab2.zip');
+  assert.equal(folderArchiveKey('m', root.children.get('lab10')!, root.count), undefined);
+  assert.equal(folderArchiveKey('m', src, root.count), undefined);
+  assert.equal(folderArchiveKey('m', lab, lab.count), undefined);
+});
 
 function card(kind: Kind, id: string, data: Fields = {}): Card {
   return { kind, id, title: id, aliases: [], body: 'Описание', data, path: kind + '/' + id + '.md' };
@@ -71,6 +87,9 @@ test('пути вложений сохраняют папки, HTML выдаёт
   assert.equal(fileKey('m','files/Блок 1/A.py'), 'm/files/Блок 1/A.py');
   assert.equal(fileKey('m','files/Блок 2/A.py'), 'm/files/Блок 2/A.py');
   assert.equal(fileKey('m','files/site/index.html'), 'm/files/site/index.html.download');
+  assert.equal(download('/base/', 'm/files/1.2. gpio/img/btn+led_diagram.png'),
+    '/base/downloads/m/files/1.2.%20gpio/img/btn+led_diagram.png');
+  assert.equal(download('/', 'm/files/%2B #1.png'), '/downloads/m/files/%252B%20%231.png');
 });
 
 test('один ID группы сохраняет названия по годам и отдельные формы контроля по семестрам', () => {

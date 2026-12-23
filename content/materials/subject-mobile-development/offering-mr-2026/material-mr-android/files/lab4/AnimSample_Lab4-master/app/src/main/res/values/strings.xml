@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Слова</string>
+    <string name="rules">Соберите заданное слово, нажимая буквы по порядку. Одна неверная буква — проигрыш.</string>
+    <string name="target_word">СЛОВО ДЛЯ СБОРА</string>
+    <string name="progress">Собрано: %1$d из %2$d</string>
+    <string name="empty_cell">·</string>
+    <string name="field_title">Выберите следующую букву</string>
+    <string name="wait_hint">Буквы появляются и исчезают каждые 1,6 секунды. Если нужной нет, дождитесь обновления поля.</string>
+    <string name="win">Победа! Слово собрано.</string>
+    <string name="loss">Проигрыш: выбрана «%1$s», нужна «%2$s».</string>
+    <string name="restart">Начать заново</string>
+    <string name="next_game">Новое слово</string>
+    <string name="alphabet">АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ</string>
+    <string-array name="words">
+        <item>КОШКА</item>
+        <item>РАКЕТА</item>
+        <item>КНИГА</item>
+        <item>МОЛОКО</item>
+        <item>СОЛНЦЕ</item>
+        <item>БАНАН</item>
+        <item>ШКОЛА</item>
+        <item>ВЕТЕР</item>
+        <item>ЯБЛОКО</item>
+        <item>ЗВЕЗДА</item>
+    </string-array>
+</resources>

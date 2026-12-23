@@ -1,0 +1,24 @@
+---
+import Icon from './Icon.astro';
+import { base } from '../lib/data.ts';
+import { type Folder, download, fileKey, folderId, folderArchiveKey } from '../lib/downloads.ts';
+
+interface Props { folder: Folder; id: string; total: number; open?: boolean }
+const { folder, id, total, open } = Astro.props;
+const archive = folderArchiveKey(id, folder, total);
+---
+<div class="file-folder">
+  <details id={folderId(folder.path)} open={open}>
+    <summary class:list={{ 'with-archive': archive }}>
+      <Icon name="materials" size={19}/>{folder.name}<span>{folder.count}</span><Icon name="ChevronDown" size={16}/>
+    </summary>
+    {[...folder.children.values()].map(child => <Astro.self folder={child} {id} {total} />)}
+    {folder.files.map(path => <a class="single-file" href={download(base, fileKey(id, path))} download={path.split('/').pop()}>
+      <Icon name="File" size={17}/>{path.split('/').pop()}<Icon name="Download" size={16}/>
+    </a>)}
+  </details>
+  {archive && <a class="folder-zip" href={download(base, archive)} download={folder.name + '.zip'}
+    aria-label={'Скачать папку ' + folder.name + ' в ZIP'} title={'Скачать ' + folder.name + '.zip'}>
+    <Icon name="Download" size={16}/>ZIP
+  </a>}
+</div>

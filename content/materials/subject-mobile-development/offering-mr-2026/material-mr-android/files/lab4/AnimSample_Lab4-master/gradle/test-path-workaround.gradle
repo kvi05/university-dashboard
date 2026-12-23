@@ -1,0 +1,19 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        doFirst {
+            def asciiRoot = new File(System.getProperty('java.io.tmpdir'), 'lab4-test-classpath')
+            classpath = files(classpath.files.collect { original ->
+                if (original.absolutePath.chars().anyMatch { it > 127 }) {
+                    def target = new File(asciiRoot, Integer.toHexString(original.absolutePath.hashCode()) + '/' + original.name)
+                    if (original.isDirectory()) {
+                        copy { from original; into target }
+                    } else {
+                        copy { from original; into target.parentFile }
+                    }
+                    return target
+                }
+                return original
+            })
+        }
+    }
+}

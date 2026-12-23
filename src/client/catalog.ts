@@ -21,6 +21,17 @@ const more = byId('more');
 const popover = byId('extra-menu');
 const params = new URLSearchParams(location.search);
 const favorites = params.get('saved') === '1';
+const guideHint = byId('guide-hint');
+function syncGuideHint() {
+  guideHint.hidden = favorites || !!get('guide-seen');
+}
+guideHint.querySelector('button')!.onclick = () => {
+  put('guide-seen', '1');
+  guideHint.hidden = true;
+  document.querySelector<HTMLButtonElement>('.tab.active')?.focus({ preventScroll: true });
+};
+syncGuideHint();
+window.addEventListener('pageshow', syncGuideHint);
 const initial = params.get('kind') || '';
 let kind = tabs.some(t => t.dataset.tab === initial) ? initial : '';
 const cards = Array.from(list.querySelectorAll<HTMLElement>('.entry')).map(el => ({

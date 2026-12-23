@@ -66,6 +66,10 @@ const hints = unique([db.select('subjects')[0]?.aliases[0],db.select('teachers')
         </div>
       }
     </div>
+    <aside class="guide-hint" id="guide-hint" hidden>
+      <a href={base+'guide/'}><Icon name="CircleHelp" size={18}/>Чем отличаются предмет, проведение и материал?</a>
+      <button class="icon-btn" type="button" aria-label="Скрыть подсказку о карточках" title="Больше не показывать"><Icon name="X" size={17}/></button>
+    </aside>
     <form class="filter-form" id="criteria" hidden>
       {options.map(f => <div class="filter-field">
         <label for={'filter-'+f.key}>{f.title}</label>

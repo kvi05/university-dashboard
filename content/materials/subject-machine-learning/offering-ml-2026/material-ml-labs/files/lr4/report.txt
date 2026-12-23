@@ -1,0 +1,100 @@
+Обучающая выборка: (32561, 15), тестовая: (16281, 15)
+Классы: ['<=50K', '>50K']
+training: 26048, validation: 6513, test: 16281
+После препроцессинга: 105 признаков (масштабирование StandardScaler + OneHot)
+
+=== Базовые модели ===
+Perceptron 
+  train accuracy: 0.8172 | test accuracy: 0.8200 | fit time: 0.0s
+              precision    recall  f1-score   support
+
+       <=50K       0.85      0.93      0.89     12435
+        >50K       0.67      0.47      0.55      3846
+
+    accuracy                           0.82     16281
+   macro avg       0.76      0.70      0.72     16281
+weighted avg       0.81      0.82      0.81     16281
+
+MLPClassifier 
+  train accuracy: 0.8925 | test accuracy: 0.8441 | fit time: 6.2s
+              precision    recall  f1-score   support
+
+       <=50K       0.88      0.92      0.90     12435
+        >50K       0.70      0.60      0.65      3846
+
+    accuracy                           0.84     16281
+   macro avg       0.79      0.76      0.77     16281
+weighted avg       0.84      0.84      0.84     16281
+
+
+=== Эксперимент 1: коэффициент обучения (MLP, solver=sgd) ===
+MLP(sgd) learning_rate_init=0.0001
+  train accuracy: 0.8321 | test accuracy: 0.8346 | fit time: 5.0s
+MLP(sgd) learning_rate_init=0.001
+  train accuracy: 0.8559 | test accuracy: 0.8580 | fit time: 6.1s
+MLP(sgd) learning_rate_init=0.01
+  train accuracy: 0.8669 | test accuracy: 0.8574 | fit time: 4.9s
+MLP(sgd) learning_rate_init=0.1
+  train accuracy: 0.8843 | test accuracy: 0.8409 | fit time: 4.9s
+MLP(sgd) learning_rate_init=1.0
+  train accuracy: 0.8593 | test accuracy: 0.8552 | fit time: 3.1s
+  график сохранён: plots/mlp_learning_rate.png
+
+=== Эксперимент 2: параметр регуляризации alpha (MLP) ===
+MLP alpha=1e-05
+  train accuracy: 0.8903 | test accuracy: 0.8544 | fit time: 5.4s
+MLP alpha=0.0001
+  train accuracy: 0.8925 | test accuracy: 0.8532 | fit time: 5.3s
+MLP alpha=0.001
+  train accuracy: 0.8915 | test accuracy: 0.8548 | fit time: 5.3s
+MLP alpha=0.01
+  train accuracy: 0.8891 | test accuracy: 0.8521 | fit time: 5.3s
+MLP alpha=0.1
+  train accuracy: 0.8791 | test accuracy: 0.8598 | fit time: 6.5s
+  график сохранён: plots/mlp_alpha.png
+
+=== Эксперимент 3: функция оптимизации (solver) ===
+MLP solver=lbfgs
+  train accuracy: 0.8651 | test accuracy: 0.8597 | fit time: 3.2s
+MLP solver=sgd
+  train accuracy: 0.8559 | test accuracy: 0.8580 | fit time: 5.1s
+MLP solver=adam
+  train accuracy: 0.8925 | test accuracy: 0.8532 | fit time: 5.2s
+  график сохранён: plots/mlp_solver.png
+
+=== Эксперимент 4: Perceptron — learning rate (eta0) и alpha ===
+Perceptron eta0=0.0001
+  train accuracy: 0.8096 | test accuracy: 0.8108 | fit time: 0.0s
+Perceptron eta0=0.001
+  train accuracy: 0.8096 | test accuracy: 0.8108 | fit time: 0.0s
+Perceptron eta0=0.01
+  train accuracy: 0.8096 | test accuracy: 0.8108 | fit time: 0.0s
+Perceptron eta0=0.1
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+Perceptron eta0=1.0
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+  график сохранён: plots/perceptron_eta.png
+Perceptron alpha=1e-05
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+Perceptron alpha=0.0001
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+Perceptron alpha=0.001
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+Perceptron alpha=0.01
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+Perceptron alpha=0.1
+  train accuracy: 0.8172 | test accuracy: 0.8191 | fit time: 0.0s
+  график сохранён: plots/perceptron_alpha.png
+
+=== Лучшая конфигурация (по валидации) на тестовой выборке ===
+best: solver=lbfgs, learning_rate_init=0.001, alpha=0.1
+MLP(best) final
+  train accuracy: 0.8780 | test accuracy: 0.8461 | fit time: 6.3s
+              precision    recall  f1-score   support
+
+       <=50K       0.89      0.92      0.90     12435
+        >50K       0.69      0.62      0.66      3846
+
+    accuracy                           0.85     16281
+   macro avg       0.79      0.77      0.78     16281
+weighted avg       0.84      0.85      0.84     16281

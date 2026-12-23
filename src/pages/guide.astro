@@ -1,0 +1,83 @@
+---
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { base, url } from '../lib/data.ts';
+import { types, type Category } from '../lib/catalog.ts';
+
+const examples = [
+  ['subjects', 'Общее описание дисциплины со ссылками на занятия разных лет и материалы.', 'Интернет вещей', 'subject-iot'],
+  ['offerings', 'Опыт одной или нескольких учебных групп за конкретный период. Кто вёл занятия, что требовалось сдать и как проходила защита.', 'ИВТИИбд-32 · осень 2026', 'offering-iot-2026'],
+  ['materials', 'Что почитать или скачать. Здесь лежат задания, лекции, методички и примеры студенческих решений.', 'Задания для ESP32 и Node-RED', 'material-iot-tasks'],
+  ['notes', 'Отдельный совет или наблюдение. У другой учебной группы условия могут отличаться.', 'Как готовились к защите РГР', 'note-iot-2026-defense'],
+] as const;
+const others = [
+  ['teachers', 'Кто вёл занятия, по каким предметам и у каких учебных групп.'],
+  ['groups', 'История названия учебной группы и её занятия по семестрам.'],
+  ['curricula', 'В каком семестре запланирован предмет и чем он заканчивается, например зачётом или экзаменом.'],
+  ['programs', 'Что изучают на выбранном направлении и какие учебные планы к нему относятся.'],
+  ['universities', 'Университет и его структура.'],
+  ['departments', 'Факультет, кафедра или другое подразделение вуза.'],
+  ['tags', 'Общая тема, по которой можно найти связанные записи.'],
+] satisfies [Category, string][];
+---
+<Layout title="Как устроен каталог" section="about">
+  <article class="wrap about paper">
+    <h1>Как устроен каталог</h1>
+    <p class="intro">Ищете файлы? Откройте <strong>материал</strong>. Чтобы узнать, как сдавали предмет, выберите <strong>проведение</strong> своей учебной группы и нужного года.</p>
+    <dl>
+      {examples.map(([kind, description, label, id]) => (
+        <div data-kind={kind}>
+          <dt><span class="tile"><Icon name={kind} size={22}/></span>{types[kind][0]}</dt>
+          <dd>{description}
+            <a href={url(id)}>{label}<Icon name="ArrowRight" size={16}/></a>
+          </dd>
+        </div>
+      ))}
+    </dl>
+    <details>
+      <summary>Другие типы карточек<Icon name="ChevronDown" size={18}/></summary>
+      <dl>
+        {others.map(([kind, description]) => (
+          <div data-kind={kind}>
+            <dt><span class="tile"><Icon name={kind} size={22}/></span>{types[kind][0]}</dt>
+            <dd>{description}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+    <p class="footnote">Отметка о полноте показывает, какие разделы удалось заполнить. Актуальные условия сдачи уточняйте у преподавателя.</p>
+    <a class="btn primary" id="back-to-catalog" href={base+'#catalog'}><Icon name="ArrowLeft" size={18}/>В каталог</a>
+  </article>
+  <script>
+    import { base, put } from '../client/storage.ts';
+    put('guide-seen', '1');
+    if (document.referrer) {
+      const previous = new URL(document.referrer);
+      if (previous.origin === location.origin && previous.pathname === base) {
+        document.querySelector<HTMLAnchorElement>('#back-to-catalog')!.href = previous.href + '#catalog';
+      }
+    }
+  </script>
+</Layout>
+<style>
+  .intro, dd { line-height: 1.55; color: #344967 }
+  dl { margin: 20px 0 0 }
+  dl > div { display: grid; grid-template-columns: 215px 1fr; gap: 12px; padding: 17px 0; border-top: 1px solid var(--line) }
+  dt { display: flex; align-items: center; gap: 11px; align-self: start; font-weight: 650 }
+  .tile { width: 39px; height: 39px; border-radius: 12px }
+  dd { margin: 0; font-size: .96rem }
+  dd a, summary { display: flex; align-items: center; gap: 7px; color: var(--blue); font-weight: 560 }
+  dd a { margin-top: 6px; width: fit-content; font-size: .92rem }
+  dd a:hover { text-decoration: underline; text-underline-offset: .2em }
+  details { border-block: 1px solid var(--line) }
+  summary { padding: 16px 0; justify-content: space-between; list-style: none }
+  summary::-webkit-details-marker { display: none }
+  details[open] summary :global(svg) { transform: rotate(180deg) }
+  details dl { margin: 0 }
+  .footnote { margin-top: 20px; font-size: .9rem; line-height: 1.55; color: var(--muted) }
+  @media (max-width: 650px) {
+    .about.paper { margin-top: 20px }
+    dl > div { grid-template-columns: 1fr; gap: 8px }
+    .tile { width: 32px; height: 32px; border-radius: 9px }
+  }
+</style>

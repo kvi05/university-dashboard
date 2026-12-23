@@ -6,6 +6,7 @@ test('внутренние ссылки всех карточек и якоря 
     const root = location.pathname;
     const pages = new Map<string, Set<string>>();
     const pending = new Set([root]);
+    const downloads = new Set<string>();
     const anchors: [string, string, string][] = [];
     const failures: string[] = [];
     for (const path of pending) {
@@ -27,6 +28,7 @@ test('внутренние ссылки всех карточек и якоря 
         const url = new URL(href, response.url);
         if (url.origin !== location.origin) continue;
         if (!url.pathname.startsWith(root)) failures.push(path + ' → ' + href);
+        else if (url.pathname.startsWith(root + 'downloads/')) downloads.add(url.pathname);
         else if (url.pathname.endsWith('/')) {
           pending.add(url.pathname);
           if (url.hash) anchors.push([path, url.pathname, decodeURIComponent(url.hash.slice(1))]);
@@ -35,6 +37,13 @@ test('внутренние ссылки всех карточек и якоря 
     }
     for (const [from, to, id] of anchors) {
       if (!pages.get(to)?.has(id)) failures.push(from + ' → ' + to + '#' + id);
+    }
+    const paths = [...downloads];
+    for (let i = 0; i < paths.length; i += 8) {
+      await Promise.all(paths.slice(i, i + 8).map(async path => {
+        const response = await fetch(path, { method: 'HEAD' });
+        if (!response.ok) failures.push(path + ' → ' + response.status);
+      }));
     }
     if (pages.size < document.querySelectorAll('.entry').length + 1) failures.push('Обойдены не все карточки');
     return failures;
