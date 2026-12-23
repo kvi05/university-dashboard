@@ -1,0 +1,58 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/gctronic/e-puck/protos/E-puck.proto"
+
+WorldInfo {
+}
+Viewpoint {
+  orientation -0.2624025340341941 0.3176786783406021 0.9111669262326206 1.4728326745949003
+  position -0.1154805072147476 -1.0413475182642338 0.7745207615143043
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  floorSize 6 4
+  floorTileSize 1 1
+  wallThickness 0.1
+  wallHeight 0.2
+}
+E-puck {
+  translation -0.1 0 0
+  rotation 0.09764478860804619 -0.8873244093423875 -0.45068934738117894 8.008673619698224e-09
+  name "Chaser"
+  controller "lab_7_chaser_controller"
+  turretSlot [
+    Compass {
+      name "chaser_compass"
+    }
+    GPS {
+      name "chaser_gps"
+    }
+    Receiver {
+      channel 1
+    }
+  ]
+}
+E-puck {
+  translation -0.8 -0.8 -4.15437e-05
+  rotation -7.241024948041027e-07 -0.9999999999997353 -7.22974180711222e-08 0.004083387769206074
+  name "Target"
+  controller "lab_7_target_controller"
+  turretSlot [
+    Emitter {
+      range 5
+      channel 1
+    }
+    Compass {
+      name "target_compass"
+    }
+    GPS {
+      name "target_gps"
+    }
+  ]
+}

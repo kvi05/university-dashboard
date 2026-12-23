@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ЛР 2 — Отображение списков</string>
+    <string name="item_name">Имя элемента</string>
+    <string name="add_item">Добавить</string>
+    <string name="add_symbol">+</string>
+    <string name="empty_list">Список пуст. Добавьте первый элемент.</string>
+    <string name="select_all">Кнопка 1 — выбрать все</string>
+    <string name="clear_selection">Кнопка 2 — сбросить выбор</string>
+    <string name="show_selected">Кнопка 3 — показать выбранные</string>
+    <string name="nothing_selected">Нет выбранных элементов</string>
+    <string name="selected_items">Выбраны: %1$s</string>
+</resources>

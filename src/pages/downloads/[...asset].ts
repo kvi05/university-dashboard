@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { zipSync } from 'fflate';
 import { db } from '../../lib/data.ts';
-import { fileKey, archiveKey } from '../../lib/downloads.ts';
+import { fileKey, archiveKey, folderArchiveKey, folderTree } from '../../lib/downloads.ts';
 
 export const getStaticPaths = (() => db.select('materials').flatMap(entry => {
   const directory = join('content', dirname(entry.path));
@@ -13,6 +13,12 @@ export const getStaticPaths = (() => db.select('materials').flatMap(entry => {
   if (entry.files.length > 1) assets.push({
     params: { asset: archiveKey(entry.id) }, props: { directory, files: entry.files, zipped: true },
   });
+  for (const folder of folderTree(entry.files).children.values()) {
+    const asset = folderArchiveKey(entry.id, folder, entry.files.length);
+    if (!asset) continue;
+    const files = entry.files.filter(file => file.startsWith(folder.path + '/'));
+    assets.push({ params: { asset }, props: { directory, files, zipped: true } });
+  }
   return assets;
 })) satisfies GetStaticPaths;
 

@@ -15,9 +15,9 @@ for (const material of db.select('materials')) {
     });
     const parent = posix.dirname(file);
     for (let folder = parent; folder !== '.'; folder = posix.dirname(folder)) {
-      const hash = folder === 'files' ? '#files' : '#' + folderId(parent);
+      const hash = folder === 'files' ? '#files' : '#' + folderId(folder);
       const path = posix.join(dir, folder);
-      if (folder === parent || !attachments.has(path)) attachments.set(path, { href: url(material.id) + hash });
+      attachments.set(path, { href: url(material.id) + hash });
     }
   }
 }

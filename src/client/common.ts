@@ -110,7 +110,12 @@ window.addEventListener('storage', () => { refreshSaved(); restore(); document.d
 function openFolder() {
   if (location.hash.startsWith('#folder-')) {
     const target = document.getElementById(location.hash.slice(1));
-    if (target instanceof HTMLDetailsElement) { target.open = true; target.scrollIntoView(); }
+    if (target instanceof HTMLDetailsElement) {
+      for (let node: HTMLDetailsElement | null = target; node; node = node.parentElement?.closest('details') ?? null) {
+        node.open = true;
+      }
+      target.scrollIntoView();
+    }
   }
 }
 window.addEventListener('hashchange', openFolder);

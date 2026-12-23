@@ -3,10 +3,11 @@ import Layout from '../../components/Layout.astro';
 import Icon from '../../components/Icon.astro';
 import Related from '../../components/Related.astro';
 import StudyPlan from '../../components/StudyPlan.astro';
+import FileFolder from '../../components/FileFolder.astro';
 import { base, source, db, url, repo } from '../../lib/data.ts';
 import { bodyHtml } from '../../lib/text.ts';
-import { archiveKey, fileKey, download, folderTree, folderId } from '../../lib/downloads.ts';
-import { activityName, groupLabel, periodName, rows, str, types, type Assignment } from '../../lib/catalog.ts';
+import { archiveKey, fileKey, download, folderTree } from '../../lib/downloads.ts';
+import { activityName, count, groupLabel, periodName, rows, str, types, type Assignment } from '../../lib/catalog.ts';
 
 export function getStaticPaths() {
   return db.all.map(entry => ({ params: { id: entry.id } }));
@@ -17,10 +18,12 @@ const isMaterial = kind === 'materials';
 const direct = related.map(k => db.get(k)!);
 const assignments = rows<Assignment>(data, 'teaching');
 const notes = direct.filter(e => e.kind === 'notes');
+const subjectMaterials = kind === 'subjects' ? db.related(entry, 'materials')
+  .sort((a,b) => a.title.localeCompare(b.title, 'ru')) : [];
 const github = source(entry.path).replace('/blob/main/', '/tree/main/').replace(/\/index\.md$/, '/');
 const showPeriod = ['notes','offerings','materials'].includes(kind);
 const edit = source(entry.path).replace('/blob/main/', '/edit/main/');
-const folders = folderTree(entry);
+const root = folderTree(files);
 const label = (when?: string) => when?.split('-').reverse().join('.');
 ---
 <Layout title={title}>
@@ -52,10 +55,22 @@ const label = (when?: string) => when?.split('-').reverse().join('.');
           {!!files.length && <a class="btn primary" href={download(base, files.length > 1 ? archiveKey(id) : fileKey(id, files[0]))} download={files.length > 1 ? id+'.zip' : files[0].split('/').pop()}>
             <Icon name="Download" size={18}/>{files.length > 1 ? 'Скачать всё в ZIP' : 'Скачать файл'}
           </a>}
-          <a class="btn" href={github} target="_blank" rel="noopener noreferrer">Открыть на GitHub<Icon name="ArrowUpRight" size={17}/></a>
+          {!files.length && links.length > 0 ?
+            <a class="btn primary" href={links[0].url} target="_blank" rel="noopener noreferrer">
+              {links[0].url.endsWith('.zip') ? 'Скачать ZIP' : 'Открыть источник'}<Icon name="ArrowUpRight" size={17}/>
+            </a> :
+            <a class="btn" href={github} target="_blank" rel="noopener noreferrer">Открыть на GitHub<Icon name="ArrowUpRight" size={17}/></a>}
           {!!files.length && <a href="#files"><Icon name="Files" size={18}/>Все файлы ({files.length})</a>}
         </div>}
         <div class="prose" set:html={bodyHtml(entry)} />
+        {!!subjectMaterials.length && <section class="block subject-materials" data-pagefind-ignore>
+          <h2>Материалы <span class="count">{subjectMaterials.length}</span></h2>
+          {subjectMaterials.map(material => <a href={url(material.id)}>
+            <Icon name={material.files.length ? 'materials' : 'Link2'} size={19}/>
+            <span>{material.title}<small>{periodName(material.period)} · {material.files.length ? count(material.files.length, ['файл','файла','файлов']) : 'По ссылке'}</small></span>
+            <Icon name="ChevronRight" size={17}/>
+          </a>)}
+        </section>}
         <StudyPlan item={entry} />
         {!!assignments.length && <section class="block">
           <h2>Кто вёл занятия</h2>
@@ -71,12 +86,9 @@ const label = (when?: string) => when?.split('-').reverse().join('.');
         </section>}
         {!!files.length && <section id="files" class="block" data-pagefind-ignore>
           <h2>Файлы <span class="count">{files.length}</span></h2>
-          {folders.map(([folder, paths], i) => <details id={folderId(folder)} open={!i}>
-            <summary><Icon name="materials" size={19}/>{folder.replace(/^files\//,'') === 'files' ? 'Вложения' : folder.slice(6)}<span>{paths.length}</span><Icon name="ChevronDown" size={16}/></summary>
-            {paths.map(path => <a href={download(base, fileKey(id, path))} download={path.split('/').pop()}>
-              <Icon name="File" size={17}/>{path.split('/').pop()}<Icon name="Download" size={16}/>
-            </a>)}
-          </details>)}
+          {!!root.files.length && <FileFolder folder={{...root, count: root.files.length, children: new Map()}} id={id} total={files.length} open />}
+          {[...root.children.values()].map((folder, i) =>
+            <FileFolder {folder} {id} total={files.length} open={!i && !root.files.length && !folder.children.size} />)}
         </section>}
       </article>
       <aside data-pagefind-ignore>

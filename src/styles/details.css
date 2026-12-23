@@ -30,6 +30,12 @@
 .prose :is(td,th) { padding: 6px 12px; border: 1px solid var(--line) }
 .prose > :first-child, .block > :first-child { margin-top: 0 }
 .prose > :last-child, .block > :last-child { margin-bottom: 0 }
+.block.subject-materials a { display: flex; align-items: center; gap: 12px; font-size: .96rem; line-height: 1.45; font-weight: 560; padding: 13px 0; text-decoration: none }
+.subject-materials a + a { border-top: 1px solid #e8eef5 }
+.subject-materials a:hover span { color: #0a3597 }
+.subject-materials small { display: block; color: var(--muted); font-weight: 440; font-size: .85rem; margin-top: 4px }
+.subject-materials svg:first-child { color: #d77c21 }
+.subject-materials svg:last-child { margin-left: auto; color: #7e94b4 }
 .assignment { margin-top: 18px }
 .assignment p, .note p { margin-bottom: 0; margin-top: 5px }
 .assignment p, .note a { color: var(--muted); font-size: .92rem }
@@ -39,7 +45,16 @@
 .block summary::-webkit-details-marker { display: none }
 .block summary svg:first-child { color: #d77c21 }
 .block summary span { font-weight: 450; margin-left: auto; font-size: .85rem; color: var(--muted) }
-.block details[open] summary svg:last-child { transform: rotate(180deg) }
+.block details[open] > summary svg:last-child { transform: rotate(180deg) }
+.file-folder { position: relative }
+.file-folder .file-folder { margin-left: clamp(5px, 1vw, 14px); border-left: 1px solid var(--line) }
+.file-folder details details { border: 0; border-top: 1px solid #e8eef5; border-radius: 0; margin: 0; font-size: inherit }
+.file-folder details details summary, .file-folder details details a { padding: 10px 12px }
+.file-folder summary.with-archive { padding-right: 92px }
+.file-folder .folder-zip { position: absolute; top: 5px; right: 7px; display: flex; align-items: center; justify-content: center; gap: 5px; width: 72px; min-height: 42px; border-radius: 8px; background: #eff5ff; font-size: .86rem; font-weight: 600; text-decoration: none }
+.file-folder .folder-zip:hover { background: #dceaff }
+.file-folder summary:hover { background: var(--surface); border-radius: 10px }
+.file-folder details:target > summary { background: #eff5ff }
 .block details a { padding: 10px 16px; border-top: 1px solid #e8eef5; text-decoration: none }
 .block details a:hover { background: var(--surface) }
 .block details a svg:last-child { margin-left: auto }
@@ -71,5 +86,7 @@
   .prose, .block { font-size: .96rem; margin-top: 21px; padding-top: 20px }
   .prose h2, .block h2 { font-size: 1.22rem }
   .block summary { padding: 11px; gap: 7px; line-height: 1.4 }
+  .file-folder .folder-zip { top: 3px; min-height: 38px }
+  .file-folder details details summary, .file-folder details details a { padding: 9px 7px }
   .download-row { gap: 14px }
 }

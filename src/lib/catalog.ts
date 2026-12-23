@@ -1,4 +1,5 @@
 import type { Card, Fields, Kind } from '../../scripts/cards.ts';
+import { materialTypes } from '../../scripts/material-types.ts';
 
 export const types = {
   subjects: ['Предмет', 'Предметы'], teachers: ['Преподаватель', 'Преподаватели'],
@@ -8,6 +9,10 @@ export const types = {
   universities: ['Вуз', 'Вузы'], notes: ['Заметка', 'Заметки'], tags: ['Тег', 'Теги'],
 } satisfies Record<Kind | 'notes', [string, string]>;
 export type Category = keyof typeof types;
+export function count(n: number, labels: [string, string, string]) {
+  const idx = n % 100 >= 11 && n % 100 <= 14 ? 2 : n % 10 === 1 ? 0 : [2,3,4].includes(n%10) ? 1 : 2;
+  return n+' '+labels[idx];
+}
 export type RecordCard = Omit<Card, 'kind'> & { kind: Category; parent?: string };
 export type Scope = {
   department?: string; program?: string; group?: string; teacher?: string;
@@ -62,10 +67,7 @@ export function periodName(period?: string) {
   return term === 'autumn' ? `Осень ${start}` : `Весна ${end}`;
 }
 export function materialName(type: string) {
-  return ({
-    'completed-work': 'Выполненная работа', reference: 'Справочник', guide: 'Инструкция',
-    notes: 'Конспект', manual: 'Методичка', assignment: 'Задание',
-  } as Record<string, string>)[type] || type;
+  return materialTypes.get(type) ?? type;
 }
 export function activityName(key?: string) {
   return key ? ({ lecture: 'Лекции', laboratory: 'Лабораторные', practice: 'Практика', seminar: 'Семинары' } as Record<string, string>)[key] || key : 'Занятия';

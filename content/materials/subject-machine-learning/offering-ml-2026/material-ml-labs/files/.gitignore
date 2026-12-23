@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.cache/
+.venv/
+.ipynb_checkpoints/
+~$*.docx

@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">MySuperCalc</string>
+    <string name="calculator_title">Калькулятор</string>
+    <string name="operand_one">Операнд 1</string>
+    <string name="operand_two">Операнд 2</string>
+    <string name="input_hint">Можно вводить отрицательные числа и дроби через точку или запятую.</string>
+    <string name="add">Сложить</string>
+    <string name="subtract">Вычесть</string>
+    <string name="multiply">Умножить</string>
+    <string name="divide">Разделить</string>
+    <string name="result_title">Результат</string>
+    <string name="back">Назад</string>
+    <string name="invalid_first">Введите корректное число в поле «Операнд 1».</string>
+    <string name="invalid_second">Введите корректное число в поле «Операнд 2».</string>
+    <string name="division_by_zero">Делить на ноль нельзя. Измените второй операнд.</string>
+    <string name="non_finite_result">Результат слишком большой. Введите числа меньшего размера.</string>
+</resources>

@@ -1,0 +1,61 @@
+Лабораторная работа №5. Алгоритмы кластеризации
+Объектов: 527, исходных признаков: 38
+Пропущенных значений до заполнения: 591
+Предобработка: median imputation + StandardScaler
+
+=== Алгоритм 1: KMeans ===
+k=2: silhouette=0.1164, Davies-Bouldin=2.5266, CH=64.56
+k=3: silhouette=0.1218, Davies-Bouldin=1.9711, CH=66.99
+k=4: silhouette=0.1221, Davies-Bouldin=1.8294, CH=61.43
+k=5: silhouette=0.0844, Davies-Bouldin=2.0870, CH=56.03
+k=6: silhouette=0.0806, Davies-Bouldin=1.9214, CH=51.84
+k=7: silhouette=0.0856, Davies-Bouldin=1.8800, CH=49.28
+k=8: silhouette=0.0894, Davies-Bouldin=1.8074, CH=46.97
+k=9: silhouette=0.0863, Davies-Bouldin=1.8504, CH=45.18
+k=10: silhouette=0.0888, Davies-Bouldin=1.8167, CH=43.51
+  график сохранён: plots/kmeans_selection.png
+Лучшее k по silhouette: 4
+  график сохранён: plots/kmeans_pca.png
+  график сохранён: plots/kmeans_centroids_boundaries.png (границы аппроксимированы в PCA-проекции)
+
+=== Алгоритм 2: Agglomerative Clustering ===
+linkage=ward   , k=2: silhouette=0.6420, Davies-Bouldin=1.0552, CH=51.47
+linkage=ward   , k=3: silhouette=0.1045, Davies-Bouldin=2.2068, CH=53.27
+linkage=ward   , k=4: silhouette=0.0577, Davies-Bouldin=2.4876, CH=48.14
+linkage=ward   , k=5: silhouette=0.0627, Davies-Bouldin=2.1563, CH=45.24
+linkage=ward   , k=6: silhouette=0.0655, Davies-Bouldin=1.8716, CH=42.95
+linkage=ward   , k=7: silhouette=0.0548, Davies-Bouldin=1.9071, CH=41.19
+linkage=average, k=2: silhouette=0.7460, Davies-Bouldin=0.5754, CH=45.87
+linkage=average, k=3: silhouette=0.7419, Davies-Bouldin=0.1782, CH=26.65
+linkage=average, k=4: silhouette=0.6039, Davies-Bouldin=0.5173, CH=27.24
+linkage=average, k=5: silhouette=0.5520, Davies-Bouldin=0.4786, CH=22.82
+linkage=average, k=6: silhouette=0.5492, Davies-Bouldin=0.3243, CH=19.59
+linkage=average, k=7: silhouette=0.5445, Davies-Bouldin=0.4729, CH=21.89
+linkage=complete, k=2: silhouette=0.7460, Davies-Bouldin=0.5754, CH=45.87
+linkage=complete, k=3: silhouette=0.6053, Davies-Bouldin=0.7250, CH=36.81
+linkage=complete, k=4: silhouette=0.5520, Davies-Bouldin=0.9277, CH=35.72
+linkage=complete, k=5: silhouette=0.5515, Davies-Bouldin=0.7011, CH=29.04
+linkage=complete, k=6: silhouette=0.3326, Davies-Bouldin=1.0429, CH=27.17
+linkage=complete, k=7: silhouette=0.3327, Davies-Bouldin=0.9038, CH=23.91
+Лучшая конфигурация: linkage=average, k=2, silhouette=0.7460
+  график сохранён: plots/agglomerative_pca.png
+
+=== Алгоритм 3: DBSCAN ===
+eps=2.5, min_samples=2: clusters=12, noise=493, silhouette=0.3156
+eps=3.0, min_samples=2: clusters=15, noise=371, silhouette=-0.0889
+eps=3.0, min_samples=5: clusters=9, noise=434, silhouette=0.0794
+eps=3.5, min_samples=2: clusters=8, noise=234, silhouette=0.0095
+eps=4.0, min_samples=2: clusters=5, noise=144, silhouette=0.1325
+eps=5.0, min_samples=2: clusters=2, noise=61, silhouette=0.2761
+eps=5.0, min_samples=5: clusters=2, noise=64, silhouette=0.2057
+eps=7.0, min_samples=2: clusters=2, noise=16, silhouette=0.5302
+Лучшая конфигурация: eps=7.0, min_samples=2, clusters=2, noise=16
+  график сохранён: plots/dbscan_pca.png
+
+=== Сравнение алгоритмов ===
+KMeans: clusters=4, silhouette=0.1221, Davies-Bouldin=1.8294, CH=61.43
+Agglomerative: clusters=2, silhouette=0.7460, Davies-Bouldin=0.5754, CH=45.87
+DBSCAN: clusters=2, silhouette=0.5302, Davies-Bouldin=0.5769, CH=14.23
+
+Наилучший алгоритм по silhouette: Agglomerative (значение 0.7460).
+Для итогового вывода silhouette следует рассматривать вместе с Davies-Bouldin (меньше лучше) и Calinski-Harabasz (больше лучше).

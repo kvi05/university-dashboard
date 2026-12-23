@@ -18,6 +18,58 @@ test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('памятка исчезает после чтения, сохраняет фильтры и доступна из раздела о проекте', async ({ page }) => {
+  await page.goto('./?kind=materials');
+  const hint = page.locator('#guide-hint');
+  await expect(hint).toBeVisible();
+  await fits(page);
+  await hint.locator('a').click();
+  await expect(page.getByRole('heading', { name: 'Как устроен каталог' })).toBeVisible();
+  await expect(page.locator('dt').filter({ hasText: 'Проведение' })).toBeVisible();
+  await expect(page.locator('dt:visible')).toHaveCount(4);
+  await page.locator('summary').click();
+  await expect(page.locator('dt:visible')).toHaveCount(11);
+  await fits(page);
+  await page.getByRole('link', { name: 'В каталог', exact: true }).click();
+  await expect(page.locator('[data-tab=materials]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint).toBeHidden();
+  await page.goto('about/');
+  await page.getByRole('link', { name: /Памятка/ }).click();
+  await page.getByRole('link', { name: 'Интернет вещей', exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Интернет вещей');
+});
+
+test('подсказку можно скрыть без чтения и она не появляется в избранном', async ({ page }) => {
+  const hint = page.locator('#guide-hint');
+  await page.goto('./?saved=1');
+  await expect(hint).toBeHidden();
+  await page.goto('./');
+  await hint.getByRole('button').click();
+  await expect(hint).toBeHidden();
+  await page.reload();
+  await expect(page.locator('[data-tab=""]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint).toBeHidden();
+});
+
+test('интернет вещей ведёт от предмета к файлам, сдаче и внешней лекции', async ({ page }) => {
+  await page.goto('card/subject-iot/');
+  const section = page.locator('.subject-materials');
+  await expect(section.locator('a')).toHaveCount(2);
+  await expect(section).toContainText('По ссылке');
+  await section.getByRole('link', { name: /Задания/ }).click();
+  await expect(page.locator('#files a[download="NodeRed Task.md"]')).toHaveCount(1);
+  await expect(page.locator('#files a[download="LICENSE"]')).toHaveCount(1);
+  await expect(page.locator('.prose h2').first()).toHaveText('Оглавление');
+  await expect(page.locator('.prose h2').last()).toHaveText('Сдача');
+  await fits(page);
+  await page.getByRole('link', { name: 'Как выбирали направление', exact: true }).click();
+  await expect(page.locator('h2:target')).toHaveText('Как выбрать задания');
+  await page.locator('.prose a[href*="/material-iot-lectures/"]').click();
+  await expect(page.locator('.download-row a.primary')).toHaveAttribute('href', /Rena-Ivis\/iot_2052\/tree\/main\/open%20lectures/);
+  await expect(page.locator('#files')).toHaveCount(0);
+  await fits(page);
+});
+
 test('каталог раскрывается по десять строк и учитывает ширину и вид', async ({ page, isMobile }) => {
   await page.goto('./');
   const cards = page.locator('.entry:visible');
@@ -40,9 +92,23 @@ test('каталог раскрывается по десять строк и у
   await page.locator('[data-tab=subjects]').click();
   await expect(cards).toHaveCount(10);
   await page.locator('[data-tab=materials]').click();
+  const materials = page.locator('.entry[data-kind=materials]');
+  const materialCount = await materials.count();
+  expect(materialCount).toBeGreaterThan(10);
+  await expect(cards).toHaveCount(10);
+  await expect(more).toBeVisible();
+  await all.click();
+  await expect(cards).toHaveCount(materialCount);
+  await expect(materials.filter({ visible: true })).toHaveCount(materialCount);
+  await expect(more).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Свернуть' })).toBeVisible();
+  await page.locator('#query').fill('АиСД');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute('data-id', material);
   await expect(more).toBeHidden();
   await expect(all).toBeHidden();
   await fits(page);
+  await page.locator('#clear').click();
   await page.locator('[data-tab=""]').click();
   await page.setViewportSize({ width: 800, height: 900 });
   await page.getByRole('button', { name: 'Плитка' }).click();
@@ -177,6 +243,25 @@ test('выбор учебной группы и периода, смена се�
   await expect(page.locator('.entry:visible').first()).toBeVisible();
 });
 
+test('материалы учебной группы за 3–5-й семестры не смешиваются после смены номера', async ({ page }) => {
+  const examples = [
+    ['2025/2026-autumn', 'material-db-labs'],
+    ['2025/2026-spring', 'material-os-labs'],
+    ['2026/2027-autumn', 'material-io-labs'],
+  ] as const;
+  for (const [period] of examples) {
+    const query = new URLSearchParams({ kind: 'materials', group, period });
+    await page.goto('./?' + query);
+    const all = page.getByRole('button', { name: 'Показать все', exact: true });
+    if (await all.isVisible()) await all.click();
+    const visible = await page.locator('.entry:visible').evaluateAll(cards => cards.map(c => c.getAttribute('data-id')));
+    for (const [expected, id] of examples) {
+      expect(visible.includes(id), period + ' · ' + id).toBe(period === expected);
+    }
+    await fits(page);
+  }
+});
+
 test('план → предмет → проведение → материал, GitHub, ZIP и отдельный файл', async ({ page }) => {
   await page.goto('card/' + plan + '/');
   await fits(page);
@@ -195,7 +280,7 @@ test('план → предмет → проведение → материал,
   const archive = await zip;
   expect(archive.suggestedFilename()).toBe(material + '.zip');
   const files = unzipSync(await readFile(await archive.path()));
-  const links = page.locator('#files a[download]');
+  const links = page.locator('#files .single-file[download]');
   const names = await links.evaluateAll(nodes => nodes.map(a => decodeURIComponent((a as HTMLAnchorElement).pathname.split('/files/')[1])));
   expect(Object.keys(files).sort()).toEqual([...names].sort());
   for (const name of names) {
@@ -204,6 +289,44 @@ test('план → предмет → проведение → материал,
   const file = page.waitForEvent('download');
   await links.first().click();
   expect((await readFile(await (await file).path())).equals(files[names[0]])).toBe(true);
+});
+
+test('проекты Android раскрываются по лабораторным и скачиваются со всеми подпапками', async ({ page }) => {
+  const id = 'material-mr-android';
+  await page.goto('card/' + id + '/');
+  const top = page.locator('#files > .file-folder');
+  await expect(top).toHaveCount(5);
+  await expect(top.first().locator('> details > summary')).toContainText('lab1');
+  await expect(page.locator('#files .single-file:visible')).toHaveCount(0);
+  await fits(page);
+  const saving = page.waitForEvent('download');
+  await top.first().getByRole('link', { name: 'Скачать папку lab1 в ZIP' }).click();
+  const zip = await saving;
+  expect(zip.suggestedFilename()).toBe('lab1.zip');
+  const contents = unzipSync(await readFile(await zip.path()));
+  const paths = Object.keys(contents);
+  expect(paths.length).toBe(await top.first().locator('.single-file').count());
+  expect(paths).toContain('lab1/Отчет.docx');
+  expect(paths).toContain('lab1/MySuperCalc-master/app/src/main/java/com/example/mysupercalc/MainActivity.kt');
+  for (const path of paths) {
+    expect(path.startsWith('lab1/')).toBe(true);
+    const file = join('content/materials/subject-mobile-development/offering-mr-2026', id, 'files', path);
+    expect(Buffer.from(contents[path]).equals(await readFile(file)), path).toBe(true);
+  }
+  const nested = page.locator('#files details').filter({ has: page.locator(':scope > a[download="MainActivity.kt"]') }).first();
+  const hash = await nested.getAttribute('id');
+  await page.goto('card/' + id + '/#' + hash);
+  await expect(nested.locator('a[download="MainActivity.kt"]').first()).toBeVisible();
+  await fits(page);
+});
+
+test('фильтр разделяет задания, лекции и решения по МЛ', async ({ page }) => {
+  for (const [type, suffix] of [['assignment', 'tasks'], ['lecture', 'lectures'], ['completed-work', 'labs']]) {
+    await page.goto('./?kind=materials&type=' + type);
+    const ml = page.locator('.entry[data-id^="material-ml-"]:visible');
+    await expect(ml).toHaveCount(1);
+    await expect(ml).toHaveAttribute('data-id', 'material-ml-' + suffix);
+  }
 });
 
 test('выборки по восьми периодам ИВТ содержат именно предметы соответствующих семестров', async ({ page }) => {

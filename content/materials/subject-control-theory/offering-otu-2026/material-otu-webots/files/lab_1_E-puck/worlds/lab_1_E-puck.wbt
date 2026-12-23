@@ -1,0 +1,55 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/factory/containers/protos/CardboardBox.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/gctronic/e-puck/protos/E-puck.proto"
+
+WorldInfo {
+}
+Viewpoint {
+  orientation -0.36862240329894447 0.3554976520241771 0.8589173087040494 1.758037166885798
+  position 0.08284371442365998 -0.8700311646992562 0.9505491161564399
+  follow "e-puck"
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  floorTileSize 0.3 0.3
+  wallHeight 0.05
+}
+E-puck {
+  controller "lab_1_E-puck"
+  controllerArgs [
+    ""
+  ]
+  turretSlot [
+    Compass {
+    }
+    GPS {
+    }
+  ]
+}
+CardboardBox {
+  translation -0.25 -0.20 0.05
+  name "box"
+  size 0.1 0.1 0.1
+}
+CardboardBox {
+  translation 0.22 0 0.05
+  name "box-1"
+  size 0.1 0.1 0.1
+}
+CardboardBox {
+  translation -0.20 0.20 0.05
+  name "box-2"
+  size 0.1 0.1 0.1
+}
+CardboardBox {
+  translation 0.25 0.22 0.05
+  name "box-3"
+  size 0.1 0.1 0.1
+}

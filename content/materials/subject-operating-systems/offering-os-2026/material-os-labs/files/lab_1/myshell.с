@@ -1,0 +1,112 @@
+﻿// myshell.c
+#include "myshell.h"
+
+char shell_path[MAX_PATH];  // Полного пути к исполняемому файлу myshell
+char current_dir[MAX_PATH]; // Текущая директория
+
+
+/*
+* Получить полный путь к shell оболочке
+* Меняет переменную shell_path
+*/
+void get_shell_path(char* argv0) {
+    // Получаем полный путь к исполняемому файлу
+    if (argv0[0] == '/') {
+        // Абсолютный путь
+        strncpy(shell_path, argv0, sizeof(shell_path) - 1);
+    }
+    else {
+        // Относительный путь - добавляем текущую директорию
+        getcwd(shell_path, sizeof(shell_path));
+        strcat(shell_path, "/");
+        strcat(shell_path, argv0);
+    }
+}
+
+// Вывод в строку текущмй путт
+void print_prompt(void) {
+    getcwd(current_dir, sizeof(current_dir));
+    printf("%s> ", current_dir);
+    fflush(stdout);
+}
+
+
+int main(int argc, char* argv[]) {
+    get_shell_path(argv[0]);
+    setenv("shell", shell_path, 1); // для самой оболочки
+
+    // Получаем текущую директорию
+    getcwd(current_dir, sizeof(current_dir));
+
+
+    char line[MAX_LINE];        // Ввод пользователя
+    char* args[MAX_ARGS];       // line разобранная на аргументы
+    int background = 0;         // Вызывать внешний файл?
+
+    int batch_mode = 0;         // Пакетный режим?
+    FILE* input_source = stdin; // Файл для пакетного 
+
+
+    // Проверяем, есть ли аргумент командной строки (пакетный режим)
+    if (argc > 1) {
+        input_source = fopen(argv[1], "r");
+        if (input_source == NULL) {
+            printf("Ошибка: не удается открыть файл %s\n", argv[1]);
+            return 1;
+        }
+        batch_mode = 1;
+    }
+
+
+    while (1) {                 // Главный цикл
+        if (!batch_mode) {      // Пакетный режим?
+            print_prompt();     // Вывод текущего пути
+        }
+
+        if (!fgets(line, MAX_LINE, input_source)) break;  // Читаем ввод. Если ошибка - EOF
+
+        parse_command(line, args);      // разбор на аргументы
+        if (args[0] == NULL) continue;  // пустая строка
+
+
+        // Проверяем внутренние команды
+        if (strcmp(args[0], "cd") == 0) {
+            com_cd(args);
+        }
+        else if (strcmp(args[0], "clr") == 0) {
+            com_clr();
+        }
+        else if (strcmp(args[0], "dir") == 0) {
+             com_dir(args);
+        }
+        else if (strcmp(args[0], "environ") == 0) {
+            com_environ();
+        }
+        else if (strcmp(args[0], "echo") == 0) {
+            com_echo(args);
+        }
+        else if (strcmp(args[0], "help") == 0) {
+            com_help();
+        }
+        else if (strcmp(args[0], "pause") == 0) {
+            com_pause();
+        }
+        else if (strcmp(args[0], "quit") == 0 || 
+                 strcmp(args[0], "q") == 0 || 
+                 strcmp(args[0], "exit") == 0) 
+        {
+            com_quit();
+        }
+        else {
+            // Внешняя команда
+            background = handle_redirection(args, &background); // предварительно обработать редиректы
+            execute_external(args, background);
+        }
+    }
+
+    if (batch_mode) {           // Если использовали файл - закрываем его
+        fclose(input_source);
+    }
+
+    com_quit();
+}
